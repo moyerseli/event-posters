@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Posters · Staff</title>
+<style>
+  :root{
+    --bg:#f5f3ee; --card:#ffffff; --ink:#1f2328; --muted:#646a73; --line:#e3e0d8;
+    --brand:#7a1f2b; --brand-ink:#ffffff; --ok:#1a7f4b; --ok-bg:#e5f4ec; --warn:#a15c00; --warn-bg:#fdf1dc;
+    --mnd:#b4461d; --mnd-bg:#fbe9e1; --ww:#11756b; --ww-bg:#ddf2ef; --other:#4b4fa8; --other-bg:#e7e8fa;
+    --radius:12px; --shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--brand)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 18px 60px}
+  header.top{background:var(--brand);color:var(--brand-ink)}
+  header.top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}
+  header.top h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.2px}
+  header.top h1 small{display:block;font-size:12px;font-weight:500;opacity:.8;letter-spacing:.4px;text-transform:uppercase}
+  header.top .spacer{flex:1}
+  header.top select{width:auto;min-width:170px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 10px}
+  header.top select option{color:#000}
+  .hdrlink{color:#fff;font-size:14px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 11px}
+  .hdrlink:hover{background:rgba(255,255,255,.12)}
+  .role{font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.18)}
+  nav.tabs{display:flex;gap:4px;margin:16px 0 14px;border-bottom:1px solid var(--line)}
+  nav.tabs button{background:none;border:0;padding:10px 14px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:600}
+  nav.tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+  .btn:hover{border-color:#c9c4b8}
+  .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.small{padding:4px 9px;font-size:13px}
+  .btn.ghost{border-color:transparent;background:transparent}
+  .btn.danger{color:#b42318}
+  .btn:disabled{opacity:.5;cursor:default}
+  .banner{background:var(--warn-bg);color:#6b3d00;border:1px solid #f1d7a8;border-radius:10px;padding:10px 14px;margin:14px 0 0;font-size:14px}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .progress{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-left:auto}
+  .progress b{color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .notice{font-size:13px;color:var(--muted);margin:0 0 12px}
+  /* event list */
+  .events{display:flex;flex-direction:column;gap:10px}
+  .ev{display:grid;grid-template-columns:118px 1.25fr 1.2fr 1fr 1.15fr auto;gap:14px;align-items:start;padding:14px 16px;position:relative}
+  .ev.flash{outline:3px solid #f0b429;outline-offset:2px}
+  .ev.drag{outline:2px dashed var(--brand);outline-offset:-4px;background:#fff8f8}
+  .date .d{font-weight:700;font-size:16px}
+  .date .w{color:var(--muted);font-size:13px;margin-top:2px}
+  .etype{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:2px 7px;border-radius:5px}
+  .etype.mnd{background:var(--mnd-bg);color:var(--mnd)}
+  .etype.ww{background:var(--ww-bg);color:var(--ww)}
+  .etype.other{background:var(--other-bg);color:var(--other)}
+  .ename{font-weight:700;margin:4px 0 2px}
+  .emeta{font-size:13px;color:var(--muted)}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;margin-bottom:5px}
+  .cfs{display:flex;flex-wrap:wrap;gap:5px}
+  .cf{font-size:13px;background:#f1efe9;border-radius:99px;padding:3px 9px}
+  .cf.noemail{background:var(--warn-bg);color:#6b3d00}
+  .none{font-size:13px;color:var(--muted);font-style:italic}
+  .status{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px}
+  .tick{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;flex:none;font-size:13px}
+  .tick.yes{background:var(--ok);color:#fff}
+  .tick.no{border:2px solid #cfcac0;color:transparent}
+  .status.yes{color:var(--ok)}
+  .status.no{color:var(--muted)}
+  .sub{font-size:12px;color:var(--muted);margin-top:3px;word-break:break-word}
+  .rowbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  details.supplies{margin-top:7px;font-size:13px}
+  details.supplies summary{cursor:pointer;color:var(--brand);font-weight:600;list-style:none}
+  details.supplies summary::-webkit-details-marker{display:none}
+  details.supplies summary::before{content:"▸ ";}
+  details.supplies[open] summary::before{content:"▾ ";}
+  .supbox{margin-top:6px;background:#faf9f6;border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:260px;overflow:auto}
+  .supbox .q{font-weight:700;font-size:12px;color:var(--muted);margin-top:6px}
+  .supbox .q:first-child{margin-top:0}
+  .supbox ul{margin:2px 0 0;padding-left:18px}
+  .supbox .resp+.resp{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
+  .acts{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .empty{padding:40px 20px;text-align:center;color:var(--muted)}
+  .empty h3{color:var(--ink);margin:0 0 6px}
+  .skipped{font-size:13px;color:var(--muted);padding:8px 16px;border:1px dashed var(--line);border-radius:10px;background:transparent}
+  /* tables & forms */
+  table.grid{width:100%;border-collapse:collapse}
+  table.grid th,table.grid td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.grid th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  input[type=text],input[type=email],input[type=date],input[type=url],input[type=password],select,textarea{border:1px solid #d6d2c8;border-radius:8px;padding:7px 9px;background:#fff;width:100%}
+  input:focus,select:focus,textarea:focus{outline:2px solid #e9b8bf;border-color:var(--brand)}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
+  .field .hint{font-size:12px;color:var(--muted);margin-top:3px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .section{padding:18px 20px;margin-bottom:14px}
+  .section h2{font-size:17px;margin:0 0 4px}
+  .section > p{margin:0 0 14px;color:var(--muted);font-size:14px}
+  .weeks{display:flex;flex-wrap:wrap;gap:6px}
+  .weeks label{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:13px;cursor:pointer;background:#fff}
+  .weeks label.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .weeks input{display:none}
+  .hol{display:grid;grid-template-columns:150px 150px 1fr auto;gap:8px;margin-bottom:6px;align-items:center}
+  .preview{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#faf9f6;font-size:13px}
+  .preview div{padding:3px 0;display:flex;gap:10px}
+  .preview .pd{width:175px;flex:none;font-weight:600}
+  .preview .skip{color:var(--muted);text-decoration:line-through}
+  .preview .moved{color:var(--warn)}
+  .checks{display:flex;flex-wrap:wrap;gap:6px}
+  .checks label{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:13px;cursor:pointer;background:#fff}
+  .checks label.on{border-color:var(--brand);background:#fbeef0}
+  .nowbar{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:6px 14px 6px 8px;font-weight:700;font-size:14px;margin-bottom:12px}
+  .nowbar .dot{width:10px;height:10px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px #f3dfe2}
+  .nowbar .sub2{font-weight:500;color:var(--muted)}
+  .ev.now{border-color:var(--brand);box-shadow:0 0 0 2px #f3dfe2,var(--shadow)}
+  .ev.past .date .d{color:var(--muted)}
+  .thisweek{display:inline-block;margin-top:5px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#fff;background:var(--brand);border-radius:5px;padding:2px 6px}
+  .weekshow{font-weight:700;padding:7px 0}
+  .bigdate input{font-size:17px;padding:10px 12px}
+  /* modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(20,20,20,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 14px;z-index:50;overflow:auto}
+  .modal{background:#fff;border-radius:14px;max-width:760px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .modal header{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .modal header h3{margin:0;font-size:18px;flex:1}
+  .modal .body{padding:18px 20px}
+  .modal footer{display:flex;gap:8px;justify-content:flex-end;padding:14px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .modal footer .left{margin-right:auto}
+  #toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .toast{background:#1f2328;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw}
+  .toast.err{background:#b42318}
+  .login{max-width:380px;margin:80px auto;padding:26px}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .msg{font-size:13px;padding:8px 10px;border-radius:8px;margin-top:8px}
+  .msg.ok{background:var(--ok-bg);color:#145c38}
+  .msg.bad{background:#fde8e6;color:#8f1d12}
+  .msg.info{background:#eef2f7;color:#2c3e57}
+  .muted{color:var(--muted)}
+  .count{font-variant-numeric:tabular-nums}
+  @media (max-width:900px){
+    .ev{grid-template-columns:1fr 1fr}
+    .ev .date{grid-column:1}
+    .ev .acts{grid-column:2;grid-row:1;align-items:flex-end}
+    .ev .info{grid-column:1 / -1}
+    .progress{margin-left:0;width:100%}
+    .row2,.row3{grid-template-columns:1fr}
+    .hol{grid-template-columns:1fr 1fr}
+  }
+  @media print{ header.top,nav.tabs,.toolbar,.acts,.rowbtns,.banner{display:none!important} .ev{break-inside:avoid;box-shadow:none} }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1><small id="hallName">Finn Hall</small>Event Posters · Staff</h1>
+  <div class="spacer"></div>
+  <a class="hdrlink" href="index.html" target="_blank" rel="noopener">CF upload page ↗</a>
+  <select id="quarterSel" aria-label="Quarter"></select>
+  <button class="hdrlink" id="signOutTop" hidden style="background:none;cursor:pointer">Sign out</button>
+</div></header>
+<div class="wrap" id="app"><div class="empty"><span class="spin"></span> Loading…</div></div>
+
+<script>
+/* Event Posters. This page works on its own: index.html is the CF upload page, admin.html is the staff page.
+   Both pages have this same SETTINGS block. If you change it (for example API_URL), change it in both files. */
+/* ============================================================
+   SETTINGS — edit these in the code
+   ============================================================ */
+const CONFIG = {
+  // Paste your Apps Script web app URL here (ends in /exec). Leave blank to run in demo mode.
+  // It can also be set from the Settings tab, which saves it in that browser only.
+  API_URL: '',
+
+  // The kinds of events. day: 1 = Monday … 5 = Friday.
+  // onHoliday: 'next-day' moves the event to the next non-holiday day; 'skip' leaves that week out.
+  EVENT_TYPES: {
+    mnd: { name: 'Monday Night Dessert', short: 'MND', day: 1, time: '7:30 PM', defaultWeeks: 'odd', maxWeek: 9,
+           onHoliday: 'next-day', note: 'Budget: $130 per event (includes taxes and fees)' },
+    ww:  { name: 'Wellness Wednesday',  short: 'WW',  day: 3, time: '7:30 PM', defaultWeeks: 'all',
+           onHoliday: 'skip', note: '' }
+  },
+
+  // Quarter presets from SCU's 2026-2027 undergraduate academic calendar (rev. 10/29/26).
+  // Only the dates that matter here: first and last day of classes, and holidays with no classes.
+  PRESETS: [
+    { id: 'fall-2026', name: 'Fall 2026', start: '2026-09-21', end: '2026-12-04', holidays: [
+      { date: '2026-10-12', end: '', label: "Indigenous Peoples' Day" },
+      { date: '2026-11-23', end: '2026-11-27', label: 'Thanksgiving week (academic holiday)' } ] },
+    { id: 'winter-2027', name: 'Winter 2027', start: '2027-01-04', end: '2027-03-12', holidays: [
+      { date: '2027-01-18', end: '', label: 'Martin Luther King Day' },
+      { date: '2027-02-15', end: '', label: "Presidents' Day" } ] },
+    { id: 'spring-2027', name: 'Spring 2027', start: '2027-03-30', end: '2027-06-04', holidays: [
+      { date: '2027-03-29', end: '', label: 'Easter Monday' },
+      { date: '2027-05-31', end: '', label: 'Memorial Day' } ] }
+  ],
+
+  // Used once by "Load starter schedule" on an empty site.
+  STARTER: {
+    quarter: 'winter-2027',
+    cfs: ['Anjie','Emerson','Claire','Celeste','Colin','Kenna','Viggy','Lavanya','Eli','Graciela','Mia','Arpitha'],
+    mnd: { 1: ['Anjie','Emerson','Claire'], 3: ['Celeste','Colin','Kenna'], 5: ['Viggy','Lavanya'], 7: ['Eli','Graciela'], 9: ['Mia','Arpitha'] }
+  },
+
+  MAX_UPLOAD_MB: 20
+};
+
+/* ============================================================
+   Date helpers (all dates are 'YYYY-MM-DD' strings)
+   ============================================================ */
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DOW_LONG = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function toD(s){ const [y,m,d] = s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); }
+function fromD(d){ return d.toISOString().slice(0,10); }
+function addDays(s,n){ const d = toD(s); d.setUTCDate(d.getUTCDate()+n); return fromD(d); }
+function dow(s){ return toD(s).getUTCDay(); }
+function daysBetween(a,b){ return Math.round((toD(b)-toD(a))/86400000); }
+function mondayOf(s){ return addDays(s, -((dow(s)+6)%7)); }
+function fmtDate(s){ const d = toD(s); return `${DOW[d.getUTCDay()]}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; }
+function fmtDateLong(s){ const d = toD(s); return `${DOW_LONG[d.getUTCDay()]}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; }
+function todayStr(){ const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`; }
+function isDate(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s||''); }
+
+/* ============================================================
+   Schedule generation
+   ============================================================ */
+// Weeks with no classes at all (every weekday a holiday, like Thanksgiving week) aren't numbered:
+// the week after Thanksgiving week is the next week number, so a quarter is 10 weeks.
+function offWeeks(q){
+  const hol = holidayMap(q), out = [];
+  for(let m = mondayOf(q.start); m <= q.end; m = addDays(m, 7)) if([0,1,2,3,4].every(i => hol[addDays(m, i)])) out.push(m);
+  return out;
+}
+function quarterWeeks(q){ return Math.floor(daysBetween(mondayOf(q.start), q.end)/7) + 1 - offWeeks(q).length; }
+// The Monday that starts numbered week w.
+function weekMonday(q, w){
+  const off = offWeeks(q); let m = mondayOf(q.start), n = 0;
+  for(let guard = 0; guard < 80; guard++, m = addDays(m, 7)){ if(!off.includes(m) && ++n === w) return m; }
+  return m;
+}
+// Which week a date falls in (Week 1 = the week classes start). 0 = a week that isn't numbered.
+function weekOf(q, date){
+  const m = mondayOf(date), off = offWeeks(q);
+  if(off.includes(m)) return 0;
+  return Math.floor(daysBetween(mondayOf(q.start), m)/7) + 1 - off.filter(o => o < m).length;
+}
+function holidayMap(q){
+  const m = {};
+  (q.holidays||[]).forEach(h => {
+    if(!isDate(h.date)) return;
+    const end = isDate(h.end) && h.end >= h.date ? h.end : h.date;
+    for(let d = h.date; d <= end; d = addDays(d,1)) m[d] = h.label || 'Holiday';
+  });
+  return m;
+}
+function defaultRules(q){
+  const n = q && isDate(q.start) && isDate(q.end) ? quarterWeeks(q) : 10;
+  const r = {};
+  for(const [k,t] of Object.entries(CONFIG.EVENT_TYPES)){
+    const max = Math.min(n, t.maxWeek || n);
+    const weeks = [];
+    for(let w=1; w<=max; w++){ if(t.defaultWeeks==='all' || (t.defaultWeeks==='odd' && w%2===1) || (t.defaultWeeks==='even' && w%2===0)) weeks.push(w); }
+    r[k] = { enabled: true, weeks, time: t.time };
+  }
+  return r;
+}
+// Returns {events:[...], skipped:[...]} for a quarter, from its rules.
+function generate(q){
+  const out = { events: [], skipped: [], breaks: [] };
+  if(!isDate(q.start) || !isDate(q.end) || q.end < q.start) return out;
+  const hol = holidayMap(q), nWeeks = quarterWeeks(q);
+  const noClass = d => hol[d] || (d < q.start ? 'Before classes begin' : (d > q.end ? 'After classes end' : ''));
+  for(const [type,t] of Object.entries(CONFIG.EVENT_TYPES)){
+    const rule = (q.rules||{})[type]; if(!rule || !rule.enabled) continue;
+    for(const w of (rule.weeks||[])){
+      if(w > nWeeks) continue;
+      const planned = addDays(weekMonday(q, w), t.day-1);
+      let date = planned, why = noClass(planned), movedFrom = '';
+      if(why){
+        if(t.onHoliday === 'next-day'){
+          let tries = 0;
+          while(noClass(date) && tries < 4){ date = addDays(date,1); tries++; }
+          if(noClass(date) || dow(date) === 6 || dow(date) === 0){ out.skipped.push({type, week:w, date:planned, why}); continue; }
+          movedFrom = why;
+        } else { out.skipped.push({type, week:w, date:planned, why}); continue; }
+      }
+      out.events.push({ id:`${q.id}-${type}-w${w}`, quarterId:q.id, type, title:'', week:w, date, time:rule.time || t.time,
+        cfs:[], notes: movedFrom ? `Moved from ${DOW_LONG[dow(planned)]} (${movedFrom})` : '', custom:false });
+    }
+  }
+  // Note the unnumbered weeks (e.g. Thanksgiving) so they show up in the preview.
+  out.breaks = offWeeks(q).map(m => ({ date:m, end:addDays(m, 4), why:hol[m] }));
+  out.events.sort(byDate);
+  return out;
+}
+/* ---------- Working out a quarter from its first day of classes ----------
+   Weeks count from the Monday of the week classes start (that's Week 1).
+   A quarter has QUARTER_WEEKS numbered weeks; a whole week off (Thanksgiving) isn't numbered, so the quarter runs one week longer.
+   Holidays follow SCU's usual pattern. Always check them against the published calendar. */
+const QUARTER_WEEKS = 10;
+function pad2(n){ return String(n).padStart(2,'0'); }
+function nthWeekday(y, m, wd, n){ const first = `${y}-${pad2(m)}-01`; return addDays(first, (wd - dow(first) + 7) % 7 + (n-1)*7); }
+function lastWeekday(y, m, wd){ const last = addDays(m === 12 ? `${y+1}-01-01` : `${y}-${pad2(m+1)}-01`, -1); return addDays(last, -((dow(last) - wd + 7) % 7)); }
+function easter(y){ // Gregorian computus
+  const a=y%19, b=Math.floor(y/100), c=y%100, d=Math.floor(b/4), e=b%4, f=Math.floor((b+8)/25), g=Math.floor((b-f+1)/3),
+        h=(19*a+b-d-g+15)%30, i=Math.floor(c/4), k=c%4, l=(32+2*e+2*i-h-k)%7, m=Math.floor((a+11*h+22*l)/451),
+        mo=Math.floor((h+l-7*m+114)/31), da=((h+l-7*m+114)%31)+1;
+  return `${y}-${pad2(mo)}-${pad2(da)}`;
+}
+function usualHolidays(y){
+  const thanks = nthWeekday(y, 11, 4, 4), e = easter(y);
+  return [
+    { date:nthWeekday(y,1,1,3), end:'', label:'Martin Luther King Day' },
+    { date:nthWeekday(y,2,1,3), end:'', label:"Presidents' Day" },
+    { date:addDays(e,-2), end:'', label:'Good Friday' },
+    { date:addDays(e,1), end:'', label:'Easter Monday' },
+    { date:lastWeekday(y,5,1), end:'', label:'Memorial Day' },
+    { date:nthWeekday(y,9,1,1), end:'', label:'Labor Day' },
+    { date:nthWeekday(y,10,1,2), end:'', label:"Indigenous Peoples' Day" },
+    { date:addDays(thanks,-3), end:addDays(thanks,1), label:'Thanksgiving week (academic holiday)' }
+  ];
+}
+function seasonName(start){
+  const y = +start.slice(0,4), m = +start.slice(5,7);
+  if(m >= 8 && m <= 11) return `Fall ${y}`; if(m === 12) return `Winter ${y+1}`; if(m <= 2) return `Winter ${y}`; if(m <= 5) return `Spring ${y}`; return `Summer ${y}`;
+}
+function inferQuarter(start){
+  const wk1 = mondayOf(start), y = +start.slice(0,4);
+  const pool = [...usualHolidays(y-1), ...usualHolidays(y), ...usualHolidays(y+1)];
+  const within = end => pool.filter(h => (h.end || h.date) >= wk1 && h.date <= end);
+  let end = addDays(wk1, (QUARTER_WEEKS-1)*7 + 4);
+  end = addDays(end, 7 * within(end).filter(h => h.end && daysBetween(h.date, h.end) >= 4).length);
+  return { name: seasonName(start), start, end, holidays: within(end).sort((a,b)=>a.date.localeCompare(b.date)) };
+}
+// Which week an event date falls in (Week 1 = the week classes start).
+// Where today sits in a quarter: before it, a week of classes, finals week, or over.
+function quarterNow(q, today = todayStr()){
+  if(!q || !isDate(q.start) || !isDate(q.end)) return { state:'none' };
+  const wk1 = mondayOf(q.start), lastSun = addDays(mondayOf(q.end), 6);
+  if(today < wk1) return { state:'before', days: daysBetween(today, q.start), label:`${q.name} starts ${fmtDate(q.start)}, ${daysBetween(today, q.start)} day${daysBetween(today, q.start)===1?'':'s'} from now` };
+  if(today <= lastSun){
+    const w = weekOf(q, today);
+    if(w === 0){ const hol = holidayMap(q); const next = weekOf(q, addDays(mondayOf(today), 7));
+      return { state:'break', label:`${hol[mondayOf(today)] || 'Holiday week'} · no events this week${next ? `, Week ${next} starts ${fmtDate(addDays(mondayOf(today), 7))}` : ''}` }; }
+    return { state:'during', week:w, label:`Today is Week ${w} of ${q.name}` };
+  }
+  if(today <= addDays(lastSun, 7)) return { state:'finals', label:`Finals week · ${q.name} classes are over` };
+  return { state:'after', label:`${q.name} is over` };
+}
+function isThisWeek(q, e){ const n = quarterNow(q); return n.state === 'during' && mondayOf(e.date) === mondayOf(todayStr()); }
+
+function byDate(a,b){ return (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')) || (a.type||'').localeCompare(b.type||''); }
+// Keep assignments, notes and posters of events that still exist after a quarter is edited.
+function mergeEvents(generated, existing){
+  const old = Object.fromEntries(existing.map(e => [e.id, e]));
+  const result = generated.map(g => {
+    const o = old[g.id]; if(!o) return g;
+    const keep = { ...g, title:o.title||'', cfs:o.cfs, formManual:o.formManual, posterId:o.posterId, posterName:o.posterName, posterMime:o.posterMime, posterAt:o.posterAt, lastReminder:o.lastReminder };
+    if(o.custom){ keep.date = o.date; keep.time = o.time; keep.custom = true; keep.notes = o.notes; }
+    else if(o.notes && !/^Moved from /.test(o.notes)) keep.notes = o.notes;
+    return keep;
+  });
+  existing.filter(e => !e.type || !CONFIG.EVENT_TYPES[e.type] || e.id.includes('-x')).forEach(e => { if(!result.find(r=>r.id===e.id)) result.push(e); });
+  return result.sort(byDate);
+}
+
+/* ============================================================
+   Data layer: Apps Script backend, or demo mode in this browser
+   ============================================================ */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+function apiUrl(){ return (LS.get('ep_api', '') || CONFIG.API_URL || '').trim(); }
+const demo = { posters: new Map() };
+// Demo posters are kept in this browser (if they fit) so both pages can see them.
+function demoPosterGet(id){ return demo.posters.get(id) || LS.get('ep_dp_'+id, null); }
+function demoPosterSet(id, f){ demo.posters.set(id, f); try{ localStorage.setItem('ep_dp_'+id, JSON.stringify(f)); }catch(e){} }
+function demoPosterDel(id){ demo.posters.delete(id); try{ localStorage.removeItem('ep_dp_'+id); }catch(e){} }
+
+async function api(action, payload = {}){
+  const url = apiUrl();
+  if(!url) return demoApi(action, payload);
+  const res = await fetch(url, { method:'POST', body: JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload }) });
+  let data;
+  try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
+  if(!data.ok) { const err = new Error(data.error || 'Something went wrong'); err.code = data.code; err.staffSetup = data.staffSetup; throw err; }
+  return data;
+}
+
+function demoState(){
+  return LS.get('ep_demo', null) || { quarters:[], events:[], cfs:[], settings:{ hallName:'Finn Hall', reminderDays:'7,3,1', senderName:'Finn Hall Events' } };
+}
+function demoSave(s){ LS.set('ep_demo', s); }
+async function demoApi(action, p){
+  const s = demoState();
+  const ok = (x={}) => ({ ok:true, ...x });
+  switch(action){
+    case 'load': {
+      const forms = {};
+      s.events.forEach(e => { forms[e.id] = { done: e.formManual === 'yes', manual: e.formManual === 'yes', responses: [] }; });
+      const sample = s.events.find(e => e.id === 'winter-2027-mnd-w1');
+      if(sample){ forms[sample.id] = { done:true, manual:false, sample:true, responses:[{ at:'Dec 28, 10:14 AM', by:'(sample response)', answers:[], fields:{
+        title:'Mud Cup Social', time:'7:30 PM', location:'Finn Hall lounge',
+        description:'Residents build their own mud cups with chocolate pudding, crushed Oreos and gummy worms while meeting their neighbors. We will have music and a quick icebreaker at the start so people who come alone have someone to talk to.',
+        goals:'Residents meet at least two new people on their floor. Build community early in the quarter.',
+        shopping:['Chocolate pudding cups x60 – $30','Oreos x4 packs – $16','Gummy worms x3 bags – $12','Clear cups and spoons – $14','Napkins – $5','Total: about $77'],
+        collaborators:['Emerson','Claire'] } }] }; }
+      return ok({ role:'admin', demo:true, quarters:s.quarters, events:s.events, cfs:s.cfs, settings:s.settings, forms });
+    }
+    case 'saveQuarter': {
+      s.quarters = s.quarters.filter(q => q.id !== p.quarter.id).concat([p.quarter]);
+      const keepPoster = Object.fromEntries(s.events.map(e=>[e.id,e]));
+      s.events = s.events.filter(e => e.quarterId !== p.quarter.id).concat(p.events.map(e => ({ ...e, ...posterFields(keepPoster[e.id]) })));
+      demoSave(s); return ok();
+    }
+    case 'deleteQuarter': s.quarters = s.quarters.filter(q=>q.id!==p.id); s.events = s.events.filter(e=>e.quarterId!==p.id); demoSave(s); return ok();
+    case 'saveEvent': { const old = s.events.find(e=>e.id===p.event.id); s.events = s.events.filter(e=>e.id!==p.event.id).concat([{ ...p.event, ...posterFields(old) }]); demoSave(s); return ok(); }
+    case 'deleteEvent': s.events = s.events.filter(e=>e.id!==p.id); demoSave(s); return ok();
+    case 'saveCFs': {
+      const ren = p.renames || {};
+      s.cfs = p.cfs;
+      s.events.forEach(e => { e.cfs = (e.cfs||[]).map(n => ren[n] || n); });
+      demoSave(s); return ok();
+    }
+    case 'saveSettings': s.settings = { ...s.settings, ...p.settings }; demoSave(s); return ok();
+    case 'setFormManual': { const e = s.events.find(x=>x.id===p.id); if(e) e.formManual = p.value; demoSave(s); return ok(); }
+    case 'uploadPoster': {
+      const e = s.events.find(x=>x.id===p.eventId); if(!e) throw new Error('Event not found');
+      demoPosterSet(p.eventId, { name:p.name, mime:p.mime, data:p.data });
+      Object.assign(e, { posterId:'demo-'+Date.now(), posterName:p.name, posterMime:p.mime, posterAt:new Date().toISOString(), posterBy:p.by||'' });
+      demoSave(s); return ok({ event:e });
+    }
+    case 'removePoster': { const e = s.events.find(x=>x.id===p.eventId); if(e){ e.posterId=''; e.posterName=''; e.posterMime=''; e.posterAt=''; e.posterBy=''; } demoPosterDel(p.eventId); demoSave(s); return ok(); }
+    case 'getPoster': { const f = demoPosterGet(p.eventId); if(!f) throw new Error('In demo mode, big posters only last until the page is reloaded. Upload it again to test.'); return ok(f); }
+    case 'remind': {
+      const sent = [], skipped = [];
+      p.ids.forEach(id => { const e = s.events.find(x=>x.id===id); if(!e) return;
+        const to = (e.cfs||[]).map(n => (s.cfs.find(c=>c.name===n)||{}).email).filter(Boolean);
+        if(to.length) sent.push({ id, to }); else skipped.push({ id, why:'no CF emails' }); });
+      return ok({ sent, skipped, demo:true });
+    }
+    case 'formHeaders': throw new Error('Connect the site to your Apps Script first (above). Demo mode can\'t read Google Sheets.');
+    default: throw new Error('Unknown action '+action);
+  }
+}
+function posterFields(e){ if(!e) return {}; const { posterId, posterName, posterMime, posterAt, posterBy, lastReminder } = e; return { posterId, posterName, posterMime, posterAt, posterBy, lastReminder }; }
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function typeInfo(e){ return CONFIG.EVENT_TYPES[e.type] || { name: e.title || 'Event', short:'Event', note:'' }; }
+// Program form answers by event id (each page sets this after loading).
+let FORMS = {};
+const FORM_FIELDS = [['time','Time'], ['location','Location'], ['description','Description'], ['goals','Learning outcomes / goals'], ['shopping','Estimated cost + shopping list'], ['collaborators','Collaborators']];
+function formFields(e){ const f = FORMS[e.id]; return (f && f.responses && f.responses[0] && f.responses[0].fields) || {}; }
+// Name shown for an event: the name typed in Edit, else the program title from the form, else the kind of event.
+function eventName(e){ return e.title || formFields(e).title || typeInfo(e).name; }
+// The kind of event (e.g. Monday Night Dessert) when the event also has its own name (e.g. Mud Cup Social).
+function kindLine(e){ return (e.title || formFields(e).title) && CONFIG.EVENT_TYPES[e.type] ? CONFIG.EVENT_TYPES[e.type].name : ''; }
+// Everything the program form says about an event, for the details dropdown.
+function formDetailsHtml(e, showWho){
+  const f = FORMS[e.id] || {};
+  const block = (label, v) => { const list = Array.isArray(v) ? v : null;
+    return `<div class="q">${esc(label)}</div>${list ? (list.length > 1 ? `<ul>${list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>` : `<div>${esc(list[0]||'')}</div>`) : `<div style="white-space:pre-line">${esc(v)}</div>`}`; };
+  return (f.responses||[]).map(r => {
+    const fl = r.fields || {};
+    const head = showWho && (r.by || r.at) ? `<div class="sub">${esc(r.by||'')}${r.at ? ' · '+esc(r.at) : ''}</div>` : '';
+    const main = (fl.title ? [block('Program title', fl.title)] : []).concat(FORM_FIELDS.filter(([k]) => fl[k] && (!Array.isArray(fl[k]) || fl[k].length)).map(([k,label]) => block(label, fl[k])));
+    const more = (r.answers||[]).map(([q,a]) => block(q, a));
+    return `<div class="resp">${head}${main.concat(more).join('')}</div>`;
+  }).join('');
+}
+// Short "8:00 PM · Finn Lounge" line from the form, if it gave a time or location.
+function formWhere(e){ const fl = formFields(e); return [fl.time, fl.location].filter(Boolean).join(' · '); }
+function readAsBase64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(new Error('Could not read the file')); r.readAsDataURL(blob); }); }
+function b64ToBytes(b64){ const bin = atob(b64); const u = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return u; }
+function normEvent(e){ return { ...e, week: Number(e.week)||0, cfs: Array.isArray(e.cfs) ? e.cfs : String(e.cfs||'').split(',').map(x=>x.trim()).filter(Boolean), custom: e.custom === true || e.custom === 'true' || e.custom === 'TRUE' }; }
+function toast(msg, err){
+  let box = document.getElementById('toasts'); if(!box){ box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  box.appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 3200);
+}
+async function imageToPng(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('This browser can\'t open that image type. Save it as PDF, PNG or JPG first.')); i.src = url; });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
+    return await new Promise(res => c.toBlob(res, 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
+}
+function niceName(e, original){
+  const ext = (original.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+  return `${e.date} ${typeInfo(e).short} week ${e.week || ''} - ${original.replace(/\.[^.]+$/, '')}`.replace(/\s+/g,' ').trim() + ext;
+}
+
+// Checks a picked file and turns it into what the backend stores: PDF, PNG or JPG.
+async function preparePoster(e, file){
+  if(file.size > CONFIG.MAX_UPLOAD_MB*1024*1024) throw new Error(`That file is over ${CONFIG.MAX_UPLOAD_MB} MB. Export a smaller PDF or image.`);
+  let blob = file, mime = file.type, name = file.name;
+  if(mime === 'application/pdf' || /\.pdf$/i.test(name)) mime = 'application/pdf';
+  else if(!/^image\/(png|jpeg)$/.test(mime)){ blob = await imageToPng(file); mime = 'image/png'; name = name.replace(/\.[^.]+$/, '') + '.png'; }
+  return { eventId:e.id, name:niceName(e, name), mime, data: await readAsBase64(blob) };
+}
+async function openPoster(e){
+  const w = window.open('', '_blank');
+  try{
+    const f = await api('getPoster', { eventId:e.id });
+    const url = URL.createObjectURL(new Blob([b64ToBytes(f.data)], { type:f.mime }));
+    if(w) w.location = url; else location.href = url;
+  }catch(err){ if(w) w.close(); toast(err.message, true); }
+}
+// The starter schedule (Winter 2027 with its Monday Night Dessert CFs), used once on an empty site.
+function starterSchedule(){
+  const st = CONFIG.STARTER, q = JSON.parse(JSON.stringify(CONFIG.PRESETS.find(x=>x.id===st.quarter)));
+  q.rules = defaultRules(q);
+  const events = generate(q).events; events.forEach(e => { if(e.type === 'mnd' && st.mnd[e.week]) e.cfs = [...st.mnd[e.week]]; });
+  return { quarter:q, events, cfs: st.cfs.map(name => ({ name, email:'' })) };
+}
+function pickCurrentQuarter(quarters){
+  const t = todayStr(); const qs = [...quarters].sort((a,b)=>a.start.localeCompare(b.start));
+  return (qs.find(q => q.end >= t) || qs[qs.length-1] || {}).id || '';
+}
+
+</script>
+<script>
+/* ============================================================
+   State & rendering
+   ============================================================ */
+const S = { quarters:[], events:[], cfs:[], settings:{}, forms:{}, role:'admin', demo:false, tab:'schedule', filter:'all', quarterId: LS.get('ep_quarter',''), formError:'', loaded:false };
+const $ = (sel, root=document) => root.querySelector(sel);
+const isAdmin = () => S.role === 'admin';
+function cfEmail(n){ return (S.cfs.find(c => c.name === n) || {}).email || ''; }
+function posterDone(e){ return !!e.posterId; }
+function formDone(e){ const f = S.forms[e.id]; return !!(f && f.done) || e.formManual === 'yes'; }
+
+async function load(){
+  try{
+    const d = await api('load');
+    Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', loaded:true });
+    FORMS = S.forms;
+    if(S.role !== 'admin'){ renderLogin({ setup: d.staffSetup }); return; }
+    if(!S.quarters.find(q=>q.id===S.quarterId)) S.quarterId = pickCurrentQuarter(S.quarters);
+    render();
+    const target = new URLSearchParams(location.search).get('event');
+    if(target && !S._jumped){ S._jumped = true; const ev = S.events.find(e=>e.id===target); if(ev){ S.quarterId = ev.quarterId; S.tab='schedule'; render(); const el = document.getElementById('ev-'+CSS.escape(target)); if(el){ el.scrollIntoView({block:'center'}); el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'), 3000); } } }
+  }catch(err){
+    if(err.code === 'auth'){ renderLogin({ setup: err.staffSetup }); return; }
+    $('#app').innerHTML = `<div class="card section" style="margin-top:20px"><h2>Couldn't load the site</h2><p>${esc(err.message)}</p>
+      <button class="btn" onclick="load()">Try again</button> <button class="btn" onclick="LS.set('ep_api','');load()">Use demo mode instead</button></div>`;
+  }
+}
+
+// One staff sign-in, for the ARD. The first visit after setup creates the password.
+function renderLogin({ setup, msg } = {}){
+  $('#signOutTop').hidden = true; $('#quarterSel').style.display = 'none';
+  $('#app').innerHTML = setup
+    ? `<div class="card login"><h2 style="margin-top:0">Create the staff password</h2>
+        <p class="muted" style="margin-top:0">This page is only for the ARD. Pick a password (at least 8 characters). You'll use it to sign in from now on, and CFs won't be able to open this page.</p>
+        <div class="field"><input type="password" id="pw1" placeholder="New password" autocomplete="new-password" autofocus></div>
+        <div class="field"><input type="password" id="pw2" placeholder="Type it again" autocomplete="new-password"></div>
+        <button class="btn primary" id="pwGo">Create password and sign in</button><div id="pwMsg"></div></div>`
+    : `<div class="card login"><h2 style="margin-top:0">Staff sign in</h2>
+        <p class="muted" style="margin-top:0">For the ARD only. CFs upload posters on the <a href="index.html">CF upload page</a>.</p>
+        <div class="field"><input type="password" id="pw1" placeholder="Staff password" autocomplete="current-password" autofocus></div>
+        <button class="btn primary" id="pwGo">Sign in</button><div id="pwMsg">${msg ? `<div class="msg bad">${esc(msg)}</div>` : ''}</div></div>`;
+  const go = async () => {
+    const pw = $('#pw1').value, btn = $('#pwGo');
+    const bad = m => { $('#pwMsg').innerHTML = `<div class="msg bad">${esc(m)}</div>`; btn.disabled = false; };
+    if(setup){ if(pw.length < 8) return bad('Use at least 8 characters.'); if(pw !== $('#pw2').value) return bad("The two passwords don't match."); }
+    else if(!pw) return bad('Type the staff password.');
+    btn.disabled = true;
+    try{
+      const r = await api(setup ? 'setPassword' : 'login', { password: pw });
+      if(r.staffSetup) return renderLogin({ setup:true });
+      LS.set('ep_token', r.token); load();
+    }catch(err){ bad(err.message); }
+  };
+  $('#pwGo').onclick = go;
+  $('#app').querySelectorAll('input').forEach(i => i.onkeydown = e => { if(e.key === 'Enter') go(); });
+}
+async function signOut(){
+  try{ await api('logout'); }catch(e){}
+  LS.set('ep_token', ''); renderLogin({});
+}
+
+function render(){
+  $('#hallName').textContent = S.settings.hallName || 'Finn Hall';
+  document.title = `${S.settings.hallName || 'Finn Hall'} · Event Posters (Staff)`;
+  const qs = [...S.quarters].sort((a,b)=>a.start.localeCompare(b.start));
+  $('#quarterSel').innerHTML = qs.length ? qs.map(q => `<option value="${esc(q.id)}" ${q.id===S.quarterId?'selected':''}>${esc(q.name)}</option>`).join('') : '<option>No quarters yet</option>';
+  $('#quarterSel').onchange = e => { S.quarterId = e.target.value; LS.set('ep_quarter', S.quarterId); render(); };
+  const so = $('#signOutTop'); so.hidden = S.demo; so.onclick = signOut;
+  $('#quarterSel').style.display = '';
+  const tabs = [['schedule','Schedule'], ['cfs','CFs'], ...(isAdmin() ? [['quarters','Quarters'], ['settings','Settings']] : [])];
+  if(!tabs.find(t=>t[0]===S.tab)) S.tab = 'schedule';
+  $('#app').innerHTML = `
+    ${S.demo ? `<div class="banner"><b>Demo mode.</b> Not connected to Google Sheets yet, so changes stay in this browser and no emails are sent. Connect it in <a href="#" data-tab="settings">Settings</a>.</div>` : ''}
+    ${S.formError && isAdmin() ? `<div class="banner"><b>Couldn't read the form responses sheet:</b> ${esc(S.formError)} <a href="#" data-tab="settings">Check the link in Settings</a>.</div>` : ''}
+    <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav>
+    <div id="tabBody"></div>`;
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
+  ({ schedule: renderSchedule, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
+}
+
+/* ---------------- Schedule tab ---------------- */
+function quarterEvents(){ return S.events.filter(e => e.quarterId === S.quarterId).sort(byDate); }
+function renderSchedule(){
+  const body = $('#tabBody');
+  const q = S.quarters.find(x => x.id === S.quarterId);
+  if(!q){
+    body.innerHTML = `<div class="card empty"><h3>No quarters yet</h3><p>Add a quarter to build its event schedule.</p>
+      ${isAdmin() ? `<button class="btn primary" id="starter">Load starter schedule (Winter 2027 + 12 CFs)</button> <button class="btn" id="addQ">+ Add a quarter</button>` : '<p>Ask your admin to set up the schedule.</p>'}</div>`;
+    if(isAdmin()){ $('#starter').onclick = loadStarter; $('#addQ').onclick = () => openQuarter(); }
+    return;
+  }
+  const all = quarterEvents();
+  const types = Object.entries(CONFIG.EVENT_TYPES);
+  const filtered = all.filter(e => S.filter === 'all' || (S.filter === 'missing' ? !(posterDone(e) && formDone(e)) : e.type === S.filter));
+  const pc = all.filter(posterDone).length, fc = all.filter(formDone).length;
+  const gen = generate(q), skipped = gen.skipped.filter(s => S.filter === 'all' || S.filter === s.type);
+  const breakLines = gen.breaks.map(b => `No events ${fmtDate(b.date)} – ${fmtDate(b.end)} (${esc(b.why)}, not a numbered week)`);
+  const now = quarterNow(q);
+  const nowSub = now.state === 'during' ? `${fmtDate(mondayOf(todayStr()))} – ${fmtDate(addDays(mondayOf(todayStr()),4))}` : '';
+  body.innerHTML = `
+    <div class="nowbar"><span class="dot"></span>${esc(now.label || '')}${nowSub ? ` <span class="sub2">· ${nowSub}</span>` : ''}</div>
+    <div class="toolbar">
+      <button class="chip ${S.filter==='all'?'on':''}" data-f="all">All (${all.length})</button>
+      ${types.map(([k,t]) => `<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${esc(t.name)} (${all.filter(e=>e.type===k).length})</button>`).join('')}
+      <button class="chip ${S.filter==='missing'?'on':''}" data-f="missing">Missing something (${all.filter(e=>!(posterDone(e)&&formDone(e))).length})</button>
+      <div class="progress"><span>Posters <b class="count">${pc}/${all.length}</b></span><span>Forms <b class="count">${fc}/${all.length}</b></span></div>
+    </div>
+    <div class="toolbar">
+      <button class="btn primary" id="pdfBtn">⬇ Printable PDF of posters</button>
+      ${isAdmin() ? `<button class="btn" id="remindAll">✉ Email reminders for missing items</button><button class="btn" id="addEv">+ Add event</button>` : ''}
+      <span class="muted" style="font-size:13px">CFs upload on the <a href="index.html" target="_blank" rel="noopener">CF upload page</a>. You can also drop a file onto an event here.</span>
+    </div>
+    <div id="pdfMsg"></div>
+    <div class="events">${filtered.map(evCard).join('') || `<div class="card empty">Nothing here${S.filter==='missing' ? ' — every event has its poster and form in' : ''}.</div>`}</div>
+    ${skipped.length || breakLines.length ? `<div class="skipped" style="margin-top:10px">${[...breakLines, ...skipped.map(s => `No ${esc(CONFIG.EVENT_TYPES[s.type].name)} in week ${s.week} (${fmtDate(s.date)}: ${esc(s.why)})`)].join('<br>')}</div>` : ''}`;
+  body.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.filter = b.dataset.f; renderSchedule(); });
+  $('#pdfBtn').onclick = () => makePdf(all);
+  if(isAdmin()){ $('#remindAll').onclick = () => remindMissing(all); $('#addEv').onclick = () => openEvent(null); }
+  body.querySelectorAll('.ev').forEach(card => wireCard(card));
+  // Jump to this week's events the first time a current quarter is shown.
+  if(now.state === 'during' && !S._scrolled && !new URLSearchParams(location.search).get('event')){
+    S._scrolled = true; const first = body.querySelector('.ev.now') || [...body.querySelectorAll('.ev')].find(el => !el.classList.contains('past'));
+    if(first && first.getBoundingClientRect().top > innerHeight * .8) first.scrollIntoView({ block:'start' });
+  }
+}
+function evCard(e){
+  const t = typeInfo(e), f = S.forms[e.id] || {}, pd = posterDone(e), fd = formDone(e);
+  const typeCls = CONFIG.EVENT_TYPES[e.type] ? e.type : 'other';
+  const details = formDetailsHtml(e, true), where = formWhere(e);
+  const q = S.quarters.find(x => x.id === e.quarterId), tw = isThisWeek(q, e);
+  return `<div class="card ev ${tw ? 'now' : ''} ${e.date < todayStr() ? 'past' : ''}" id="ev-${esc(e.id)}" data-id="${esc(e.id)}">
+    <div class="date"><div class="d">${fmtDate(e.date)}</div><div class="w">${e.week ? `“Week ${e.week}”` : ''}</div>${tw ? '<span class="thisweek">This week</span>' : ''}</div>
+    <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span><div class="ename">${esc(eventName(e))}</div>
+      <div class="emeta">${kindLine(e) ? esc(kindLine(e))+' · ' : ''}${esc(e.time||'')}${t.note ? ' · '+esc(t.note) : ''}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
+    <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it on the CFs tab')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
+    <div class="info poster"><div class="lbl">Poster</div>
+      <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
+      ${pd ? `<div class="sub">${e.posterBy ? 'From '+esc(e.posterBy)+' · ' : ''}${esc(e.posterName||'')}</div>` : ''}
+      <div class="rowbtns">${pd ? `<button class="btn small" data-act="view">View</button><button class="btn small" data-act="upload">Replace</button><button class="btn small ghost danger" data-act="rmposter">Remove</button>` : `<button class="btn small" data-act="upload">Upload poster</button>`}</div></div>
+    <div class="info"><div class="lbl">Program form</div>
+      <div class="status ${fd?'yes':'no'}"><span class="tick ${fd?'yes':'no'}">✓</span>${fd ? (e.formManual==='yes' && !(f.responses||[]).length ? 'Marked received' : 'Submitted') : 'Not yet'}</div>
+      ${details ? `<details class="supplies"><summary>Program details${f.sample ? ' (sample)' : ''}</summary><div class="supbox">${details}</div></details>` : ''}
+      ${isAdmin() && !(f.responses||[]).length ? `<div class="rowbtns"><button class="btn small ghost" data-act="manual">${e.formManual==='yes' ? 'Undo mark received' : 'Mark received'}</button></div>` : ''}</div>
+    <div class="acts">${isAdmin() ? `<button class="btn small" data-act="edit">Edit</button>${!(pd&&fd) ? `<button class="btn small" data-act="remind">✉ Remind</button>` : ''}` : ''}
+      ${e.lastReminder ? `<div class="sub" title="Last reminder sent">Reminded ${esc(String(e.lastReminder).slice(0,10))}</div>` : ''}</div>
+    <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*" hidden>
+  </div>`;
+}
+function wireCard(card){
+  const id = card.dataset.id, ev = () => S.events.find(e => e.id === id), input = card.querySelector('input[type=file]');
+  card.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.act;
+    if(a === 'upload') input.click();
+    if(a === 'view') openPoster(ev());
+    if(a === 'edit') openEvent(ev());
+    if(a === 'remind') remind([id]);
+    if(a === 'rmposter'){ if(b.dataset.sure){ await guarded(b, async () => { await api('removePoster', { eventId:id }); Object.assign(ev(), { posterId:'', posterName:'', posterAt:'' }); toast('Poster removed'); renderSchedule(); }); } else { b.dataset.sure = 1; b.textContent = 'Click again to remove'; } }
+    if(a === 'manual'){ const v = ev().formManual === 'yes' ? '' : 'yes'; await guarded(b, async () => { await api('setFormManual', { id, value:v }); ev().formManual = v; renderSchedule(); }); }
+  });
+  input.onchange = () => { if(input.files[0]) uploadPoster(ev(), input.files[0], card); };
+  card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag'); });
+  card.addEventListener('dragleave', () => card.classList.remove('drag'));
+  card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drag'); const f = e.dataTransfer.files[0]; if(f) uploadPoster(ev(), f, card); });
+}
+async function guarded(btn, fn){
+  const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try{ await fn(); }catch(err){ toast(err.message, true); btn.disabled = false; btn.innerHTML = old; }
+}
+
+/* ---------------- Posters ---------------- */
+async function uploadPoster(e, file, card){
+  const status = card.querySelector('.poster .rowbtns') || card;
+  try{
+    status.innerHTML = '<span class="muted" style="font-size:13px"><span class="spin"></span> Uploading…</span>';
+    const r = await api('uploadPoster', await preparePoster(e, file));
+    Object.assign(e, posterFields(r.event));
+    toast('Poster uploaded ✓'); renderSchedule();
+  }catch(err){ toast(err.message, true); renderSchedule(); }
+}
+
+let pdfLibPromise;
+function loadPdfLib(){
+  if(window.PDFLib) return Promise.resolve();
+  return pdfLibPromise ||= new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+    s.onload = res; s.onerror = () => { pdfLibPromise = null; rej(new Error('Couldn\'t load the PDF tool. Check your internet connection and try again.')); };
+    document.head.appendChild(s);
+  });
+}
+async function makePdf(events){
+  const box = $('#pdfMsg'), withPoster = events.filter(posterDone), missing = events.length - withPoster.length;
+  if(!withPoster.length){ box.innerHTML = `<div class="msg info">No posters have been uploaded for this quarter yet.</div>`; return; }
+  const btn = $('#pdfBtn'); btn.disabled = true;
+  try{
+    box.innerHTML = `<div class="msg info"><span class="spin"></span> Loading the PDF tool…</div>`;
+    await loadPdfLib();
+    const { PDFDocument } = PDFLib, out = await PDFDocument.create(), problems = [];
+    for(let i=0; i<withPoster.length; i++){
+      const e = withPoster[i];
+      box.innerHTML = `<div class="msg info"><span class="spin"></span> Adding poster ${i+1} of ${withPoster.length} (${esc(fmtDate(e.date))}, ${esc(eventName(e))})…</div>`;
+      try{
+        const f = await api('getPoster', { eventId:e.id }), bytes = b64ToBytes(f.data);
+        if(f.mime === 'application/pdf'){
+          const src = await PDFDocument.load(bytes, { ignoreEncryption:true });
+          (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p));
+        } else {
+          const img = f.mime === 'image/png' ? await out.embedPng(bytes) : await out.embedJpg(bytes);
+          const land = img.width > img.height, W = land ? 792 : 612, H = land ? 612 : 792, m = 18;
+          const sc = Math.min((W-2*m)/img.width, (H-2*m)/img.height), w = img.width*sc, h = img.height*sc;
+          out.addPage([W, H]).drawImage(img, { x:(W-w)/2, y:(H-h)/2, width:w, height:h });
+        }
+      }catch(err){ problems.push(`${fmtDate(e.date)} ${eventName(e)}: ${err.message}`); }
+    }
+    if(!out.getPageCount()) throw new Error('None of the posters could be added. ' + problems.join(' '));
+    const q = S.quarters.find(x=>x.id===S.quarterId);
+    const blob = new Blob([await out.save()], { type:'application/pdf' }), url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `${(S.settings.hallName||'Hall')} event posters - ${q ? q.name : ''}.pdf`.replace(/[^\w .-]/g,''); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    box.innerHTML = `<div class="msg ok">Downloaded ${out.getPageCount()} page${out.getPageCount()===1?'':'s'} from ${withPoster.length - problems.length} poster${withPoster.length-problems.length===1?'':'s'}, in date order. Print at 100% / Actual size.${missing ? ` <b>${missing} event${missing===1?' has':'s have'} no poster yet</b> and ${missing===1?'is':'are'} not included.` : ''}</div>`
+      + (problems.length ? `<div class="msg bad">Skipped: ${problems.map(esc).join('<br>')}</div>` : '');
+  }catch(err){ box.innerHTML = `<div class="msg bad">${esc(err.message)}</div>`; }
+  btn.disabled = false;
+}
+
+/* ---------------- Reminders ---------------- */
+function remindMissing(all){
+  const ids = all.filter(e => !(posterDone(e) && formDone(e)) && e.date >= todayStr()).map(e => e.id);
+  if(!ids.length) return toast('Nothing missing for upcoming events');
+  openModal({ title:'Email reminders', body:`<p>This emails the assigned CFs for <b>${ids.length} upcoming event${ids.length===1?'':'s'}</b> that are missing a poster or program form. Each email says what's still needed${S.settings.formLink ? ' and links to the form' : ''}.</p>
+    ${ids.map(id => { const e = S.events.find(x=>x.id===id); return `<div style="font-size:13px">• ${fmtDate(e.date)} – ${esc(eventName(e))}: ${e.cfs.map(n => cfEmail(n) ? esc(n) : `<span style="color:#a15c00">${esc(n)} (no email)</span>`).join(', ') || '<i>no CFs</i>'}</div>`; }).join('')}
+    <p class="muted" style="font-size:13px">Automatic reminders also go out on their own ${esc(S.settings.reminderDays||'7,3,1')} days before each event once the daily reminder is turned on (see Settings).</p>`,
+    ok:'Send emails', onOk: () => remind(ids) });
+}
+async function remind(ids){
+  try{
+    const r = await api('remind', { ids });
+    const names = r.sent.map(x => { const e = S.events.find(y=>y.id===x.id); return e ? `${fmtDate(e.date)}` : x.id; });
+    if(r.demo) toast(`Demo mode: would email ${r.sent.length} event${r.sent.length===1?'':'s'}${r.skipped.length ? `, ${r.skipped.length} skipped (no CF emails)` : ''}`);
+    else toast(r.sent.length ? `Reminders sent for ${names.join(', ')}${r.skipped.length ? ` · ${r.skipped.length} skipped (no CF emails)` : ''}` : 'No emails sent: add CF emails on the CFs tab', !r.sent.length);
+    const today = todayStr(); r.sent.forEach(x => { const e = S.events.find(y=>y.id===x.id); if(e && !r.demo) e.lastReminder = today; });
+    renderSchedule();
+  }catch(err){ toast(err.message, true); }
+}
+
+/* ---------------- Modal helper ---------------- */
+function openModal({ title, body, ok, onOk, danger, onDanger, wide }){
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal" style="${wide ? 'max-width:900px' : ''}"><header><h3>${esc(title)}</h3><button class="btn ghost" data-x>✕</button></header><div class="body">${body}</div>
+    <footer>${danger ? `<button class="btn danger left" data-danger>${esc(danger)}</button>` : ''}<button class="btn" data-x>Cancel</button>${ok ? `<button class="btn primary" data-ok>${esc(ok)}</button>` : ''}</footer></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.querySelectorAll('[data-x]').forEach(b => b.onclick = close);
+  bg.addEventListener('mousedown', e => { if(e.target === bg) close(); });
+  if(ok) bg.querySelector('[data-ok]').onclick = async e => { const b = e.currentTarget; const old = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    try{ const r = await onOk(bg); if(r !== false) close(); else { b.disabled = false; b.innerHTML = old; } }catch(err){ toast(err.message, true); b.disabled = false; b.innerHTML = old; } };
+  if(danger) bg.querySelector('[data-danger]').onclick = async e => { const b = e.currentTarget; if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Click again to confirm'; return; }
+    try{ await onDanger(bg); close(); }catch(err){ toast(err.message, true); } };
+  return bg;
+}
+function checkGroup(root){ root.querySelectorAll('label').forEach(l => { const i = l.querySelector('input'); l.classList.toggle('on', i.checked); i.onchange = () => l.classList.toggle('on', i.checked); }); }
+
+/* ---------------- Event editor ---------------- */
+function openEvent(e){
+  const isNew = !e, q = S.quarters.find(x=>x.id===S.quarterId);
+  e = e || { id:'', quarterId:S.quarterId, type:'mnd', title:'', week:0, date:q ? q.start : todayStr(), time:'7:30 PM', cfs:[], notes:'', custom:true };
+  const roster = [...new Set([...S.cfs.map(c=>c.name), ...e.cfs])];
+  const m = openModal({ title: isNew ? 'Add event' : `Edit ${eventName(e)}`, ok: isNew ? 'Add event' : 'Save',
+    body:`<div class="row2">
+      <div class="field"><label>Event</label><select id="evType">${Object.entries(CONFIG.EVENT_TYPES).map(([k,t]) => `<option value="${k}" ${e.type===k?'selected':''}>${esc(t.name)}</option>`).join('')}<option value="other" ${!CONFIG.EVENT_TYPES[e.type]?'selected':''}>Other…</option></select></div>
+      <div class="field"><label id="titleLbl">Event name</label><input type="text" id="evTitle" value="${esc(e.title||'')}" placeholder="e.g. Mud Cup Social"><div class="hint" id="titleHint"></div></div></div>
+      <div class="row3"><div class="field"><label>Date</label><input type="date" id="evDate" value="${esc(e.date)}"></div>
+      <div class="field"><label>Time</label><input type="text" id="evTime" value="${esc(e.time||'')}"></div>
+      <div class="field"><label>Week</label><div class="weekshow" id="evWeek"></div><div class="hint">Worked out from the date.</div></div></div>
+      <div class="field"><label>CFs assigned</label><div class="checks" id="evCfs">${roster.map(n => `<label><input type="checkbox" value="${esc(n)}" ${e.cfs.includes(n)?'checked':''}>${esc(n)}</label>`).join('') || '<span class="muted">Add CFs on the CFs tab first.</span>'}</div></div>
+      <div class="field"><label>Notes</label><input type="text" id="evNotes" value="${esc(e.notes||'')}"></div>
+      ${!isNew && !e.custom ? '<p class="muted" style="font-size:13px">Changing the date or time here keeps it, even if the quarter is edited later.</p>' : ''}`,
+    danger: isNew ? null : 'Delete event', onDanger: async () => { await api('deleteEvent', { id:e.id }); S.events = S.events.filter(x=>x.id!==e.id); renderSchedule(); toast('Event deleted'); },
+    onOk: async bg => {
+      const type = $('#evType', bg).value, date = $('#evDate', bg).value;
+      if(!isDate(date)) { toast('Pick a date', true); return false; }
+      if(type === 'other' && !$('#evTitle', bg).value.trim()){ toast('Give the event a name', true); return false; }
+      const wk = q ? weekOf(q, date) : 0;
+      const changedWhen = isNew || date !== e.date || $('#evTime', bg).value.trim() !== e.time || type !== e.type;
+      const ne = { ...e, type, title: $('#evTitle', bg).value.trim(), date, time:$('#evTime', bg).value.trim(), week: wk > 0 ? wk : 0,
+        cfs:[...bg.querySelectorAll('#evCfs input:checked')].map(i=>i.value), notes:$('#evNotes', bg).value.trim(), custom: e.custom || changedWhen };
+      if(isNew) ne.id = `${S.quarterId}-x${Date.now().toString(36)}`;
+      await api('saveEvent', { event:ne });
+      S.events = S.events.filter(x=>x.id!==ne.id).concat([ne]); renderSchedule(); toast(isNew ? 'Event added' : 'Saved');
+    }});
+  checkGroup($('#evCfs', m));
+  const showWeek = () => { const d = $('#evDate', m).value; const w = q && isDate(d) ? weekOf(q, d) : 0;
+    $('#evWeek', m).textContent = w > 0 ? `“Week ${w}”` + (w > quarterWeeks(q) ? ' (after classes end)' : '') : !isDate(d) ? '—' : d < mondayOf(q.start) ? 'Before Week 1' : 'Holiday week (not numbered)'; };
+  $('#evDate', m).addEventListener('input', showWeek); showWeek();
+  const syncTitle = () => { const t = CONFIG.EVENT_TYPES[$('#evType', m).value];
+    $('#titleLbl', m).textContent = t ? 'Event name (optional)' : 'Event name';
+    $('#titleHint', m).textContent = t ? `Shown with "${t.name}" under it. Leave blank to just say ${t.name}.` : 'Needed for "Other" events.'; };
+  $('#evType', m).onchange = () => { syncTitle(); const t = CONFIG.EVENT_TYPES[$('#evType', m).value]; if(t && isNew) $('#evTime', m).value = t.time; };
+  syncTitle();
+}
+
+/* ---------------- CFs tab ---------------- */
+function renderCFs(){
+  const body = $('#tabBody'), ev = quarterEvents(), q = S.quarters.find(x=>x.id===S.quarterId);
+  const rows = S.cfs.map(c => ({ ...c, orig:c.name }));
+  const typeKeys = Object.keys(CONFIG.EVENT_TYPES);
+  const count = (n, k) => ev.filter(e => e.type === k && e.cfs.includes(n)).length;
+  const draw = () => {
+    body.innerHTML = `<div class="card section"><h2>Community Facilitators</h2>
+      <p>Emails are used for poster and program-form reminders. Counts are for ${q ? esc(q.name) : 'the selected quarter'}.</p>
+      <table class="grid"><thead><tr><th style="width:28%">Name</th><th>Email</th>${typeKeys.map(k=>`<th style="width:70px">${esc(CONFIG.EVENT_TYPES[k].short)}</th>`).join('')}${isAdmin()?'<th style="width:40px"></th>':''}</tr></thead>
+      <tbody>${rows.map((c,i) => `<tr><td>${isAdmin() ? `<input type="text" data-i="${i}" data-k="name" value="${esc(c.name)}">` : esc(c.name)}</td>
+        <td>${isAdmin() ? `<input type="email" data-i="${i}" data-k="email" value="${esc(c.email||'')}" placeholder="name@scu.edu">` : esc(c.email||'')}</td>
+        ${typeKeys.map(k => { const n = count(c.orig, k); return `<td class="count" style="${n===0?'color:#a15c00;font-weight:700':''}">${n}</td>`; }).join('')}
+        ${isAdmin() ? `<td><button class="btn small ghost danger" data-rm="${i}" title="Remove">✕</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="5" class="muted">No CFs yet.</td></tr>`}</tbody></table>
+      ${isAdmin() ? `<div class="toolbar" style="margin-top:12px"><button class="btn" id="addCf">+ Add CF</button><div style="flex:1"></div><button class="btn primary" id="saveCfs">Save CFs</button></div>` : ''}
+      <p class="muted" style="font-size:13px;margin-top:10px">A count in orange means that CF isn't assigned to that kind of event yet this quarter.</p></div>`;
+    if(!isAdmin()) return;
+    body.querySelectorAll('input[data-i]').forEach(inp => inp.oninput = () => { rows[inp.dataset.i][inp.dataset.k] = inp.value; });
+    body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { rows.splice(+b.dataset.rm, 1); draw(); });
+    $('#addCf').onclick = () => { rows.push({ name:'', email:'', orig:'' }); draw(); body.querySelector(`input[data-i="${rows.length-1}"]`).focus(); };
+    $('#saveCfs').onclick = async e => {
+      const clean = rows.map(r => ({ ...r, name:r.name.trim(), email:r.email.trim() })).filter(r => r.name);
+      const names = clean.map(r=>r.name.toLowerCase());
+      if(new Set(names).size !== names.length) return toast('Two CFs have the same name', true);
+      const bad = clean.find(r => r.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)); if(bad) return toast(`Check ${bad.name}'s email`, true);
+      const renames = {}; clean.forEach(r => { if(r.orig && r.orig !== r.name) renames[r.orig] = r.name; });
+      await guarded(e.currentTarget, async () => {
+        await api('saveCFs', { cfs: clean.map(({name,email}) => ({name,email})), renames });
+        S.cfs = clean.map(({name,email}) => ({name,email}));
+        S.events.forEach(ev => { ev.cfs = ev.cfs.map(n => renames[n] || n); });
+        toast('CFs saved'); renderCFs();
+      });
+    };
+  };
+  draw();
+}
+
+/* ---------------- Quarters tab ---------------- */
+function renderQuarters(){
+  const qs = [...S.quarters].sort((a,b)=>a.start.localeCompare(b.start));
+  $('#tabBody').innerHTML = `<div class="card section"><h2>Quarters</h2><p>Each quarter's events are built from its dates: Monday Night Dessert every other week and Wellness Wednesday every week, moved or skipped around holidays.</p>
+    <table class="grid"><thead><tr><th>Quarter</th><th>Classes</th><th>Weeks</th><th>Now</th><th>Events</th><th>Holidays</th><th></th></tr></thead><tbody>
+    ${qs.map(q => `<tr><td><b>${esc(q.name)}</b></td><td>${fmtDate(q.start)} – ${fmtDate(q.end)}</td><td>${quarterWeeks(q)}</td><td style="font-size:13px">${(n => n.state==='during' ? `<b>Week ${n.week}</b>` : n.state==='before' ? `Starts in ${n.days} day${n.days===1?'':'s'}` : n.state==='finals' ? 'Finals week' : 'Over')(quarterNow(q))}</td><td>${S.events.filter(e=>e.quarterId===q.id).length}</td>
+      <td style="font-size:13px">${(q.holidays||[]).map(h => esc(h.label)).join(', ') || '—'}</td><td style="text-align:right"><button class="btn small" data-q="${esc(q.id)}">Edit</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No quarters yet.</td></tr>'}
+    </tbody></table><div class="toolbar" style="margin-top:12px"><button class="btn primary" id="addQ">+ Add a quarter</button></div></div>`;
+  $('#addQ').onclick = () => openQuarter();
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => openQuarter(S.quarters.find(q=>q.id===b.dataset.q)));
+}
+function slug(s){ return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+function openQuarter(existing){
+  const isNew = !existing;
+  const q = existing ? JSON.parse(JSON.stringify(existing)) : { id:'', name:'', start:'', end:'', holidays:[], rules:null };
+  const unused = CONFIG.PRESETS.filter(p => !S.quarters.find(x=>x.id===p.id) && p.end >= todayStr());
+  const m = openModal({ title: isNew ? 'Add a quarter' : `Edit ${q.name}`, ok: isNew ? 'Create quarter' : 'Save changes', wide:true,
+    body:`<div class="field bigdate"><label>First day of classes (starts Week 1)</label><input type="date" id="qStart" value="${esc(q.start)}">
+        <div class="hint">The name, last day, holidays and weeks below are worked out from this date using SCU's usual calendar (${QUARTER_WEEKS} weeks; a week with no classes, like Thanksgiving week, isn't numbered). Check them and change anything that's different.</div></div>
+      ${isNew ? `<div class="field"><label>Or copy a quarter from SCU's 2026–27 calendar</label><select id="qPreset"><option value="">—</option>${CONFIG.PRESETS.map(p => `<option value="${p.id}" ${S.quarters.find(x=>x.id===p.id)?'disabled':''}>${esc(p.name)}${S.quarters.find(x=>x.id===p.id)?' (already added)':''}</option>`).join('')}</select><div class="hint">Fills in the class dates and holidays. You can change anything below.</div></div>` : ''}
+      <div class="row2"><div class="field"><label>Name</label><input type="text" id="qName" value="${esc(q.name)}" placeholder="e.g. Fall 2027"></div>
+      <div class="field"><label>Last day of classes</label><input type="date" id="qEnd" value="${esc(q.end)}"><div class="hint" id="qWeeks"></div></div></div>
+      <div class="field"><label>Holidays (no events)</label><div id="qHols"></div><button class="btn small" id="addHol">+ Add holiday</button><div class="hint">Use "to" for a range, like Thanksgiving week.</div></div>
+      <div id="qRules"></div>
+      <div class="field"><label>Preview</label><div class="preview" id="qPrev"></div></div>`,
+    danger: isNew ? null : 'Delete quarter',
+    onDanger: async () => { await api('deleteQuarter', { id:q.id }); S.quarters = S.quarters.filter(x=>x.id!==q.id); S.events = S.events.filter(e=>e.quarterId!==q.id); S.quarterId = pickCurrentQuarter(S.quarters); render(); toast('Quarter deleted'); },
+    onOk: async () => {
+      readForm();
+      if(!q.name) { toast('Give the quarter a name', true); return false; }
+      if(!isDate(q.start) || !isDate(q.end) || q.end < q.start){ toast('Check the class dates', true); return false; }
+      if(isNew){ q.id = slug(q.name) || ('q-'+Date.now()); if(S.quarters.find(x=>x.id===q.id)) q.id += '-' + Date.now().toString(36).slice(-4); }
+      const evs = mergeEvents(generate(q).events, S.events.filter(e=>e.quarterId===q.id));
+      await api('saveQuarter', { quarter:q, events:evs });
+      S.quarters = S.quarters.filter(x=>x.id!==q.id).concat([q]); S.events = S.events.filter(e=>e.quarterId!==q.id).concat(evs);
+      S.quarterId = q.id; LS.set('ep_quarter', q.id); S.tab = 'schedule'; render(); toast(isNew ? `${q.name} created with ${evs.length} events` : 'Quarter updated');
+    }});
+  const readForm = () => {
+    q.name = $('#qName', m).value.trim(); q.start = $('#qStart', m).value; q.end = $('#qEnd', m).value;
+    q.holidays = [...m.querySelectorAll('.hol')].map(r => ({ date:r.querySelector('[data-h=date]').value, end:r.querySelector('[data-h=end]').value, label:r.querySelector('[data-h=label]').value.trim() })).filter(h => isDate(h.date));
+    const rules = {};
+    Object.keys(CONFIG.EVENT_TYPES).forEach(k => { rules[k] = { enabled: $(`#r-${k}-on`, m).checked, time: $(`#r-${k}-time`, m).value.trim(), weeks:[...m.querySelectorAll(`#r-${k}-weeks input:checked`)].map(i=>+i.value) }; });
+    q.rules = rules;
+  };
+  const drawHols = () => {
+    $('#qHols', m).innerHTML = q.holidays.map((h,i) => `<div class="hol"><input type="date" data-h="date" value="${esc(h.date)}"><input type="date" data-h="end" value="${esc(h.end||'')}" title="to (optional)"><input type="text" data-h="label" value="${esc(h.label)}" placeholder="Holiday name"><button class="btn small ghost danger" data-rmh="${i}">✕</button></div>`).join('');
+    m.querySelectorAll('[data-rmh]').forEach(b => b.onclick = () => { readForm(); q.holidays.splice(+b.dataset.rmh,1); drawHols(); drawPrev(); });
+    m.querySelectorAll('.hol input').forEach(i => i.oninput = () => { readForm(); drawPrev(); });
+  };
+  const drawRules = () => {
+    const n = isDate(q.start) && isDate(q.end) && q.end >= q.start ? quarterWeeks(q) : 10;
+    if(!q.rules) q.rules = defaultRules(q);
+    $('#qRules', m).innerHTML = Object.entries(CONFIG.EVENT_TYPES).map(([k,t]) => { const r = q.rules[k] || { enabled:false, weeks:[], time:t.time }; return `
+      <div class="field" style="border:1px solid var(--line);border-radius:10px;padding:12px">
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="r-${k}-on" ${r.enabled?'checked':''}> ${esc(t.name)} <span class="muted" style="font-weight:400">· ${DOW_LONG[t.day]}s · on a holiday: ${t.onHoliday==='next-day' ? 'moves to the next day' : 'skipped'}</span></label>
+        <div class="row2" style="margin-top:8px;grid-template-columns:150px 1fr"><div><div class="hint" style="margin-bottom:3px">Time</div><input type="text" id="r-${k}-time" value="${esc(r.time||t.time)}"></div>
+        <div><div class="hint" style="margin-bottom:3px">Weeks <a href="#" data-pick="${k}:odd">odd</a> · <a href="#" data-pick="${k}:even">even</a> · <a href="#" data-pick="${k}:all">all</a> · <a href="#" data-pick="${k}:none">none</a></div>
+        <div class="weeks" id="r-${k}-weeks">${Array.from({length:n}, (_,i) => i+1).map(w => `<label><input type="checkbox" value="${w}" ${r.weeks.includes(w)?'checked':''}>${w}</label>`).join('')}</div></div></div></div>`; }).join('');
+    Object.keys(CONFIG.EVENT_TYPES).forEach(k => checkGroup($(`#r-${k}-weeks`, m)));
+    m.querySelectorAll('#qRules input').forEach(i => i.addEventListener('change', () => { readForm(); drawPrev(); }));
+    m.querySelectorAll('#qRules input[type=text]').forEach(i => i.addEventListener('input', () => { readForm(); drawPrev(); }));
+    m.querySelectorAll('[data-pick]').forEach(a => a.onclick = ev => { ev.preventDefault(); const [k, mode] = a.dataset.pick.split(':');
+      m.querySelectorAll(`#r-${k}-weeks input`).forEach(i => { const w = +i.value; i.checked = mode==='all' || (mode==='odd' && w%2) || (mode==='even' && !(w%2)); i.dispatchEvent(new Event('change')); }); });
+  };
+  const drawPrev = () => {
+    const g = generate(q);
+    const rows = [...g.events.map(e => ({ ...e, kind:'ev' })), ...g.skipped.map(s => ({ ...s, kind:'skip' })), ...g.breaks.map(b => ({ ...b, kind:'break' }))].sort((a,b)=>a.date.localeCompare(b.date));
+    $('#qPrev', m).innerHTML = rows.length ? rows.map(r => r.kind === 'break'
+      ? `<div class="skip"><span class="pd">${fmtDate(r.date)} – ${fmtDate(r.end)}</span><span>No events: ${esc(r.why)} (not a numbered week)</span></div>`
+      : r.kind === 'ev'
+      ? `<div><span class="pd">${fmtDate(r.date)} · “Week ${r.week}”</span><span>${esc(CONFIG.EVENT_TYPES[r.type].name)}, ${esc(r.time)}${r.notes ? ` <span class="moved">— ${esc(r.notes)}</span>` : ''}</span></div>`
+      : `<div class="skip"><span class="pd">${fmtDate(r.date)}${r.week ? ` · “Week ${r.week}”` : ''}</span><span>${esc(CONFIG.EVENT_TYPES[r.type].name)} skipped (${esc(r.why)})</span></div>`).join('')
+      + `<div class="muted" style="padding-top:6px">${g.events.length} events</div>` : '<span class="muted">Set the class dates to see the events.</span>';
+  };
+  const redrawAll = () => { drawHols(); drawRules(); drawPrev(); };
+  if(isNew){
+    $('#qPreset', m).onchange = ev => { const p = CONFIG.PRESETS.find(x=>x.id===ev.target.value); if(!p) return;
+      Object.assign(q, JSON.parse(JSON.stringify(p))); q.rules = null;
+      $('#qName', m).value = q.name; $('#qStart', m).value = q.start; $('#qEnd', m).value = q.end; q.rules = defaultRules(q); redrawAll(); showWeeks(); };
+  }
+  let nameTouched = !isNew;
+  const showWeeks = () => { $('#qWeeks', m).textContent = isDate(q.start) && isDate(q.end) && q.end >= q.start ? `${quarterWeeks(q)} weeks, Week 1 starts ${fmtDate(mondayOf(q.start))}` : ''; };
+  $('#qStart', m).addEventListener('change', () => {
+    readForm(); if(!isDate(q.start)) return;
+    const inf = inferQuarter(q.start);
+    q.end = inf.end; q.holidays = inf.holidays; $('#qEnd', m).value = q.end;
+    if(!nameTouched){ q.name = inf.name; $('#qName', m).value = q.name; }
+    if(isNew) { $('#qPreset', m).value = ''; q.rules = defaultRules(q); }
+    redrawAll(); showWeeks();
+  });
+  $('#qEnd', m).addEventListener('change', () => { readForm(); if(isNew) q.rules = defaultRules(q); drawRules(); drawPrev(); showWeeks(); });
+  $('#qName', m).oninput = () => { q.name = $('#qName', m).value; nameTouched = true; };
+  $('#addHol', m).onclick = e => { e.preventDefault(); readForm(); q.holidays.push({ date:'', end:'', label:'' }); drawHols(); };
+  if(isNew && unused.length){ $('#qPreset', m).value = unused[0].id; $('#qPreset', m).dispatchEvent(new Event('change')); }
+  redrawAll(); showWeeks();
+}
+
+async function loadStarter(){
+  try{
+    const st = starterSchedule();
+    if(!S.cfs.length){ await api('saveCFs', { cfs:st.cfs, renames:{} }); S.cfs = st.cfs; }
+    await api('saveQuarter', { quarter:st.quarter, events:st.events });
+    S.quarterId = st.quarter.id; LS.set('ep_quarter', st.quarter.id); await load();
+    toast('Winter 2027 loaded. Add CF emails on the CFs tab and assign Wellness Wednesdays.');
+  }catch(err){ toast(err.message, true); }
+}
+
+/* ---------------- Settings tab ---------------- */
+function renderSettings(){
+  const st = S.settings, body = $('#tabBody');
+  body.innerHTML = `
+  <div class="card section"><h2>Connection</h2><p>The Apps Script web app link that stores everything in your Google Sheet and Drive. Saved in this browser only. To set it for everyone, put it in <code>CONFIG.API_URL</code> near the top of the code in both index.html and admin.html.</p>
+    <div class="field"><label>Apps Script web app URL</label><input type="url" id="sApi" value="${esc(LS.get('ep_api','') || CONFIG.API_URL)}" placeholder="https://script.google.com/macros/s/…/exec"></div>
+    <button class="btn" id="saveApi">Connect</button> ${apiUrl() ? '<span class="muted" style="font-size:13px;margin-left:6px">Connected</span>' : '<span class="muted" style="font-size:13px;margin-left:6px">Demo mode</span>'}
+</div>
+
+  <div class="card section"><h2>Program form</h2><p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the program date. Change the link any time, for example to test with a different form first.</p>
+    <div class="field"><label>Form link for CFs (put in reminder emails)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
+    <div class="field"><label>Responses sheet link</label><input type="url" id="sFormSheet" value="${esc(st.formSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…">
+      <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
+    <button class="btn" id="checkForm">Check sheet and pick columns</button>
+    <div id="formCols">${colPickers(st, null)}</div></div>
+
+  <div class="card section"><h2>Reminders</h2><p>Emails go to the CFs assigned to an event that's still missing its poster or program form.</p>
+    <div class="row2"><div class="field"><label>Days before the event to remind</label><input type="text" id="sDays" value="${esc(st.reminderDays||'7,3,1')}"><div class="hint">Comma-separated. Needs the daily reminder turned on in Apps Script (run <code>setupDailyReminders</code> once).</div></div>
+    <div class="field"><label>Email sender name</label><input type="text" id="sSender" value="${esc(st.senderName||'Finn Hall Events')}"></div></div>
+    <div class="row2"><div class="field"><label>CF upload page link (used in emails)</label><input type="url" id="sSite" value="${esc(st.siteUrl||'')}" placeholder="https://moyerseli.github.io/event-posters/"><div class="hint">The main link of the site (not admin.html). Reminder emails link straight to the CF's event on it.</div></div>
+    <div class="field"><label>Email me when a CF uploads a poster</label><input type="email" id="sNotify" value="${esc(st.notifyEmail||'')}" placeholder="optional, e.g. you@scu.edu"></div></div></div>
+
+  <div class="card section"><h2>Site</h2>
+    <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div>
+    <div class="field"><label>CF code (upload page, optional)</label><input type="text" id="sCode" value="${esc(st.accessCode||'')}" placeholder="none"><div class="hint">Leave blank so CFs can open the upload page without a code. It never opens this staff page.</div></div></div></div>
+  <div class="toolbar"><button class="btn primary" id="saveSettings">Save settings</button></div>
+
+  <div class="card section" style="margin-top:22px"><h2>Staff password</h2><p>This page has one sign-in, for the ARD. Changing the password signs out every other browser. Forgot it? In Apps Script, run <code>resetStaffPassword</code>, then open this page to create a new one.</p>
+    ${S.demo ? '<p class="muted" style="font-size:13px">Demo mode has no sign-in. It starts working once the site is connected to Apps Script.</p>' : `<div class="row3">
+    <div class="field"><label>New password</label><input type="password" id="np1" autocomplete="new-password"></div>
+    <div class="field"><label>Type it again</label><input type="password" id="np2" autocomplete="new-password"></div>
+    <div class="field"><label>&nbsp;</label><button class="btn" id="changePw">Change password</button></div></div>`}</div>`;
+  $('#saveApi').onclick = () => { LS.set('ep_api', $('#sApi').value.trim()); toast('Connecting…'); S.loaded = false; load(); };
+  if($('#changePw')) $('#changePw').onclick = async e => {
+    const a = $('#np1').value, b = $('#np2').value;
+    if(a.length < 8) return toast('Use at least 8 characters', true);
+    if(a !== b) return toast("The two passwords don't match", true);
+    await guarded(e.currentTarget, async () => { const r = await api('changePassword', { password:a }); LS.set('ep_token', r.token); toast('Password changed. Other browsers are signed out.'); renderSettings(); });
+  };
+  $('#checkForm').onclick = async e => {
+    const btn = e.currentTarget, url = $('#sFormSheet').value.trim(); if(!url) return toast('Paste the responses sheet link first', true);
+    await guarded(btn, async () => {
+      const r = await api('formHeaders', { url });
+      $('#formCols').innerHTML = `<div class="msg ok">Found "${esc(r.sheetName)}" with ${r.rowCount} response${r.rowCount===1?'':'s'} and ${r.headers.length} questions.</div>` + colPickers(S.settings, r);
+      btn.disabled = false; btn.textContent = 'Check sheet and pick columns';
+    });
+  };
+  $('#saveSettings').onclick = async e => {
+    const supplyBoxes = [...body.querySelectorAll('#supCols input')];
+    const settings = { formLink:$('#sFormLink').value.trim(), formSheetUrl:$('#sFormSheet').value.trim(), reminderDays:$('#sDays').value.trim(), senderName:$('#sSender').value.trim(),
+      siteUrl:$('#sSite').value.trim(), notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall', accessCode:$('#sCode').value.trim() };
+    if($('#colEmail')){ settings.formEmailCol = $('#colEmail').value; settings.formDateCol = $('#colDate').value; settings.formTypeCol = $('#colType').value;
+      settings.formSupplyCols = JSON.stringify(supplyBoxes.filter(i=>i.checked).map(i=>i.value));
+      const fc = {}; body.querySelectorAll('[data-fcol]').forEach(sel => { fc[sel.dataset.fcol] = sel.value; }); settings.formFieldCols = JSON.stringify(fc); }
+    if(settings.formSheetUrl !== (S.settings.formSheetUrl||'') && !$('#colEmail')){ settings.formEmailCol = ''; settings.formDateCol = ''; settings.formTypeCol = ''; settings.formSupplyCols = ''; settings.formFieldCols = ''; }
+    await guarded(e.currentTarget, async () => {
+      await api('saveSettings', { settings });
+      S.settings = { ...S.settings, ...settings }; toast('Settings saved'); await load();
+    });
+  };
+}
+function colPickers(st, r){
+  if(!r){
+    const set = [st.formEmailCol && `email: “${st.formEmailCol}”`, st.formDateCol && `date: “${st.formDateCol}”`, st.formTypeCol && `event: “${st.formTypeCol}”`].filter(Boolean);
+    return st.formSheetUrl ? `<div class="msg info">${set.length ? 'Matching responses by ' + set.map(esc).join(', ') + '.' : 'Columns are picked automatically.'} Click "Check sheet" to change them.</div>` : '';
+  }
+  const g = r.guess || {}, cur = (k, d) => (st[k] && r.headers.includes(st[k])) ? st[k] : d;
+  const opt = (sel) => `<option value="">(none)</option>` + r.headers.map(h => `<option ${h===sel?'selected':''}>${esc(h)}</option>`).join('');
+  let supSel; try{ supSel = st.formSupplyCols ? JSON.parse(st.formSupplyCols) : null; }catch(e){ supSel = null; }
+  let fsel; try{ fsel = st.formFieldCols ? JSON.parse(st.formFieldCols) : {}; }catch(e){ fsel = {}; }
+  const gf = g.fields || {}, fcur = k => (fsel[k] != null && (fsel[k] === '' || r.headers.includes(fsel[k]))) ? fsel[k] : (gf[k] || '');
+  const fieldList = [['title','Program title (event name)'], ...FORM_FIELDS];
+  const used = [cur('formEmailCol', g.email), cur('formDateCol', g.date), cur('formTypeCol', g.type), g.timestamp, ...fieldList.map(([k]) => fcur(k))].filter(Boolean);
+  return `<h3 style="font-size:14px;margin:16px 0 6px">Matching responses to events</h3><div class="row3">
+    <div class="field"><label>Program date column</label><select id="colDate">${opt(cur('formDateCol', g.date))}</select><div class="hint">Matches each response to the event on that date (or within 3 days).</div></div>
+    <div class="field"><label>Email column (optional)</label><select id="colEmail">${opt(cur('formEmailCol', g.email))}</select><div class="hint">Helps when two events are close together.</div></div>
+    <div class="field"><label>Which event column (optional)</label><select id="colType">${opt(cur('formTypeCol', g.type))}</select><div class="hint">Text with "dessert" or "wellness". The title works too.</div></div></div>
+    <h3 style="font-size:14px;margin:6px 0 6px">What to show on each event</h3><div class="row3">
+    ${fieldList.map(([k,label]) => `<div class="field"><label>${esc(label)}</label><select data-fcol="${k}">${opt(fcur(k))}</select></div>`).join('')}</div>
+    <div class="field"><label>Other answers to show</label><div class="checks" id="supCols">${r.headers.filter(h => h !== g.timestamp).map(h =>
+      `<label><input type="checkbox" value="${esc(h)}" ${(supSel ? supSel.includes(h) : !used.includes(h)) ? 'checked' : ''}>${esc(h)}</label>`).join('') || '<span class="muted">None</span>'}</div></div>
+    <div class="hint">Then click Save settings at the bottom.</div>`;
+}
+
+load();
+</script>
+</body>
+</html>
