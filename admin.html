@@ -415,13 +415,27 @@ async function postWithRetry(url, body, retry){
   }
 }
 let API_CHANGES = 0;   // goes up whenever something other than loading is sent, see load()
-async function api(action, payload = {}){
+// For uploads: same as a normal request, but reports how much of the file has been sent (0 to 1),
+// then 'saving' once it's all sent and Google is putting it in Drive.
+function postWithProgress(url, body, onProgress){
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url); x.timeout = 180000;
+    x.upload.onprogress = ev => { if(ev.lengthComputable) onProgress(Math.min(1, ev.loaded / ev.total)); };
+    x.upload.onload = () => onProgress('saving');
+    x.onload = () => resolve({ json: async () => JSON.parse(x.responseText) });
+    x.ontimeout = () => reject(new Error('The upload took more than 3 minutes. Try a smaller file, or check your connection.'));
+    x.onerror = () => reject(new Error('Couldn\'t reach Google. Check your internet connection. If you use an ad blocker or privacy extension, pause it for this site, or open the page in an incognito window.'));
+    x.send(body);
+  });
+}
+async function api(action, payload = {}, opts = {}){
   if(action !== 'load') API_CHANGES++;
   const url = apiUrl();
   if(!url) return demoApi(action, payload);
   // The staff page marks its requests with staff:true (there's no staff sign-in).
   const body = JSON.stringify({ action, code: LS.get('ep_code',''), ...(typeof EP_STAFF !== 'undefined' && EP_STAFF ? { staff: true } : {}), ...payload });
-  const res = await postWithRetry(url, body, action === 'load');
+  const res = opts.onProgress && typeof XMLHttpRequest !== 'undefined' ? await postWithProgress(url, body, opts.onProgress) : await postWithRetry(url, body, action === 'load');
   let data;
   try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
   if(!data.ok) { const err = new Error(data.error || 'Something went wrong'); err.code = data.code; err.staffSetup = data.staffSetup; throw err; }
@@ -532,6 +546,8 @@ function niceName(e, original){
   return `${e.date} ${typeInfo(e).short} week ${e.week || ''} - ${original.replace(/\.[^.]+$/, '')}`.replace(/\s+/g,' ').trim() + ext;
 }
 
+// Turns upload progress into words for the status line.
+function uploadWords(p){ return p === 'saving' ? 'Saving to Google Drive…' : `Uploading… ${Math.round(p*100)}%`; }
 // A copy of the last load is kept in this browser, so the page shows up right away on the next visit
 // (even on a slow phone connection) while fresh data comes from Google in the background.
 const SAVED = {
@@ -578,20 +594,106 @@ function slowNotice(el){
   return () => timers.forEach(clearTimeout);
 }
 // Checks a picked file and turns it into what the backend stores: PDF, PNG or JPG.
+// Big images (phone photos, 4K exports) are scaled down before sending, so uploads are quick.
+// 2600 px on the long side still prints sharp on a letter-size page.
+const SHRINK_OVER_BYTES = 1.5*1024*1024, MAX_SIDE = 2600;
+async function shrinkImage(blob){
+  const url = URL.createObjectURL(blob);
+  try{
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, MAX_SIDE / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w*k); c.height = Math.round(h*k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const out = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+    return out && out.size < blob.size ? out : null;
+  }catch(e){ return null; } finally { URL.revokeObjectURL(url); }
+}
 async function preparePoster(e, file){
-  if(file.size > CONFIG.MAX_UPLOAD_MB*1024*1024) throw new Error(`That file is over ${CONFIG.MAX_UPLOAD_MB} MB. Export a smaller PDF or image.`);
+  const tooBig = b => b.size > CONFIG.MAX_UPLOAD_MB*1024*1024;
+  // Images get scaled down below, so only a PDF is turned away for size up front.
+  if((file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) && tooBig(file)) throw new Error(`That PDF is over ${CONFIG.MAX_UPLOAD_MB} MB. Export a smaller one, or save the poster as a PNG or JPG.`);
+  if(file.size > 80*1024*1024) throw new Error('That file is too big to upload. Export a smaller PDF or image.');
   let blob = file, mime = file.type, name = file.name;
   if(mime === 'application/pdf' || /\.pdf$/i.test(name)) mime = 'application/pdf';
   else if(!/^image\/(png|jpeg)$/.test(mime)){ blob = await imageToPng(file); mime = 'image/png'; name = name.replace(/\.[^.]+$/, '') + '.png'; }
+  if(mime !== 'application/pdf' && blob.size > SHRINK_OVER_BYTES){
+    const small = await shrinkImage(blob);
+    if(small){ blob = small; mime = 'image/jpeg'; name = name.replace(/\.[^.]+$/, '') + '.jpg'; }
+  }
+  if(tooBig(blob)) throw new Error(`That file is over ${CONFIG.MAX_UPLOAD_MB} MB. Export a smaller PDF or image.`);
   return { eventId:e.id, name:niceName(e, name), mime, data: await readAsBase64(blob) };
 }
+// "View" shows the poster right on this page, in a full-screen viewer that works on phones too
+// (opening a downloaded file in a new tab doesn't work in most phone browsers). PDFs are drawn with pdf.js.
+const PDFJS_VER = '6.2.108';
+const posterCache = new Map();   // posterId -> { blob, name, mime }, so reopening is instant
+let pdfjsPromise;
+function loadPdfJs(){
+  if(!pdfjsPromise) pdfjsPromise = import(`https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/legacy/build/pdf.min.mjs`).then(m => {
+    m.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/legacy/build/pdf.worker.min.mjs`;
+    return m;
+  }).catch(err => { pdfjsPromise = null; throw err; });
+  return pdfjsPromise;
+}
 async function openPoster(e){
-  const w = window.open('', '_blank');
+  document.getElementById('posterViewer')?.remove();
+  const v = document.createElement('div'); v.id = 'posterViewer';
+  v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Poster');
+  v.style.cssText = 'position:fixed;inset:0;z-index:100;background:rgba(20,22,26,.92);display:flex;flex-direction:column';
+  const btn = 'font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none;white-space:nowrap';
+  v.innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:10px 12px;color:#fff;font:15px system-ui,sans-serif">
+      <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${esc(e.posterName || 'Poster')}</div>
+      <a data-dl style="${btn};display:none">Download</a>
+      <button type="button" data-x style="${btn}" aria-label="Close">✕ Close</button></div>
+    <div data-body style="flex:1;overflow:auto;padding:0 12px 16px;display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div style="color:#ddd;font:15px system-ui,sans-serif;margin-top:30vh"><span class="spin"></span> Loading the poster…</div></div>`;
+  document.body.appendChild(v);
+  const body = v.querySelector('[data-body]');
+  const close = () => { v.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = ev => { if(ev.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  v.querySelector('[data-x]').onclick = close;
+  v.addEventListener('click', ev => { if(ev.target === v || ev.target === body) close(); });
+  const fail = msg => { body.innerHTML = `<div style="color:#fff;font:15px system-ui,sans-serif;margin-top:30vh;text-align:center;max-width:420px">${esc(msg)}</div>`; };
   try{
-    const f = await api('getPoster', { eventId:e.id });
-    const url = URL.createObjectURL(new Blob([b64ToBytes(f.data)], { type:f.mime }));
-    if(w) w.location = url; else location.href = url;
-  }catch(err){ if(w) w.close(); toast(err.message, true); }
+    let f = e.posterId && posterCache.get(e.posterId);
+    if(!f){
+      const r = await api('getPoster', { eventId:e.id });
+      f = { blob: new Blob([b64ToBytes(r.data)], { type:r.mime }), name: r.name || e.posterName || 'poster', mime: r.mime };
+      if(e.posterId) posterCache.set(e.posterId, f);
+    }
+    if(!document.body.contains(v)) return;   // closed while loading
+    const url = URL.createObjectURL(f.blob);
+    const dl = v.querySelector('[data-dl]'); dl.href = url; dl.download = f.name; dl.style.display = '';
+    const isPdf = /pdf/i.test(f.mime) || /\.pdf$/i.test(f.name);
+    if(!isPdf){
+      body.innerHTML = `<img src="${url}" alt="Poster" style="max-width:100%;height:auto;background:#fff;box-shadow:0 6px 30px rgba(0,0,0,.4)">`;
+      return;
+    }
+    let pdfjs;
+    try{ pdfjs = await loadPdfJs(); }
+    catch(err){   // couldn't load the PDF viewer: let the browser show it, with Download as a backup
+      body.innerHTML = `<iframe src="${url}" title="Poster" style="width:100%;flex:1;min-height:70vh;border:0;background:#fff"></iframe>`;
+      return;
+    }
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.blob.arrayBuffer()) }).promise;
+    if(!document.body.contains(v)) return;
+    body.innerHTML = '';
+    const pages = Math.min(doc.numPages, 20);
+    const room = Math.min(body.clientWidth - 24, 1100);
+    for(let n = 1; n <= pages; n++){
+      const page = await doc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const scale = room / base.width, ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+      const vp = page.getViewport({ scale: scale * ratio });
+      const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      c.style.cssText = `width:${Math.floor(vp.width/ratio)}px;max-width:100%;height:auto;background:#fff;box-shadow:0 6px 30px rgba(0,0,0,.4)`;
+      body.appendChild(c);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp, canvas: c }).promise;
+      if(!document.body.contains(v)) return;
+    }
+    if(doc.numPages > pages) body.insertAdjacentHTML('beforeend', `<div style="color:#ddd;font:14px system-ui,sans-serif">Showing the first ${pages} of ${doc.numPages} pages. Use Download to see all of it.</div>`);
+  }catch(err){ fail(err.message || 'Couldn\'t open the poster.'); }
 }
 // The starter schedule (Winter 2027 with its Monday Night Dessert CFs), used once on an empty site.
 function starterSchedule(){
@@ -769,8 +871,9 @@ async function guarded(btn, fn){
 async function uploadPoster(e, file, card){
   const status = card.querySelector('.poster .rowbtns') || card;
   try{
-    status.innerHTML = '<span class="muted" style="font-size:13px"><span class="spin"></span> Uploading…</span>';
-    const r = await api('uploadPoster', await preparePoster(e, file));
+    status.innerHTML = '<span class="muted" style="font-size:13px"><span class="spin"></span> <span class="upw">Getting it ready…</span></span>';
+    const words = t => { const w = status.querySelector('.upw'); if(w) w.textContent = t; };
+    const r = await api('uploadPoster', await preparePoster(e, file), { onProgress: p => words(uploadWords(p)) });
     Object.assign(e, posterFields(r.event));
     toast('Poster uploaded ✓'); renderSchedule();
   }catch(err){ toast(err.message, true); renderSchedule(); }
