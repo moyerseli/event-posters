@@ -373,7 +373,12 @@ const LS = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
-function apiUrl(){ return (LS.get('ep_api', '') || CONFIG.API_URL || '').trim(); }
+// The link built into the page always wins. A link saved in this browser (Settings → Connection) is only used
+// when the page has none built in; an old saved link used to override it and kept talking to an old deployment.
+function apiUrl(){
+  if(CONFIG.API_URL){ if(LS.get('ep_api', '')) LS.set('ep_api', ''); return CONFIG.API_URL.trim(); }
+  return (LS.get('ep_api', '') || '').trim();
+}
 const demo = { posters: new Map() };
 // Demo posters are kept in this browser (if they fit) so both pages can see them.
 function demoPosterGet(id){ return demo.posters.get(id) || LS.get('ep_dp_'+id, null); }
@@ -563,7 +568,7 @@ async function load(){
   }catch(err){
     if(err.code === 'auth'){ renderLogin({ setup: err.staffSetup }); return; }
     $('#app').innerHTML = `<div class="card section" style="margin-top:20px"><h2>Couldn't load the site</h2><p>${esc(err.message)}</p>
-      <button class="btn" onclick="load()">Try again</button> <button class="btn" onclick="LS.set('ep_api','');load()">Use demo mode instead</button></div>`;
+      <button class="btn" onclick="load()">Try again</button>${CONFIG.API_URL ? '' : ` <button class="btn" onclick="LS.set('ep_api','');load()">Use demo mode instead</button>`}</div>`;
   }
 }
 
@@ -988,10 +993,13 @@ async function loadStarter(){
 function renderSettings(){
   const st = S.settings, body = $('#tabBody');
   body.innerHTML = `
-  <div class="card section"><h2>Connection</h2><p>The Apps Script web app link that stores everything in your Google Sheet and Drive. Saved in this browser only. To set it for everyone, put it in <code>CONFIG.API_URL</code> near the top of the code in both index.html and admin.html.</p>
-    <div class="field"><label>Apps Script web app URL</label><input type="url" id="sApi" value="${esc(LS.get('ep_api','') || CONFIG.API_URL)}" placeholder="https://script.google.com/macros/s/…/exec"></div>
-    <button class="btn" id="saveApi">Connect</button> ${apiUrl() ? '<span class="muted" style="font-size:13px;margin-left:6px">Connected</span>' : '<span class="muted" style="font-size:13px;margin-left:6px">Demo mode</span>'}
-</div>
+  <div class="card section"><h2>Connection</h2>
+    ${CONFIG.API_URL
+      ? `<p>Connected to the Apps Script link built into this page (ends in <code>…${esc(CONFIG.API_URL.slice(-14))}</code>). To change it, edit <code>API_URL</code> near the top of the code in both index.html and admin.html.</p>`
+      : `<p>The Apps Script web app link that stores everything in your Google Sheet and Drive. Saved in this browser only. To set it for everyone, put it in <code>CONFIG.API_URL</code> near the top of the code in both index.html and admin.html.</p>
+    <div class="field"><label>Apps Script web app URL</label><input type="url" id="sApi" value="${esc(LS.get('ep_api',''))}" placeholder="https://script.google.com/macros/s/…/exec"></div>
+    <button class="btn" id="saveApi">Connect</button> ${apiUrl() ? '<span class="muted" style="font-size:13px;margin-left:6px">Connected</span>' : '<span class="muted" style="font-size:13px;margin-left:6px">Demo mode</span>'}`}
+  </div>
 
   <div class="card section"><h2>Program form</h2><p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the program date. Change the link any time, for example to test with a different form first.</p>
     <div class="field"><label>Form link for CFs (put in reminder emails)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
@@ -1025,7 +1033,7 @@ function renderSettings(){
     <div class="field"><label>New password</label><input type="password" id="np1" autocomplete="new-password"></div>
     <div class="field"><label>Type it again</label><input type="password" id="np2" autocomplete="new-password"></div>
     <div class="field"><label>&nbsp;</label><button class="btn" id="changePw">Change password</button></div></div>`}</div>`;
-  $('#saveApi').onclick = () => { LS.set('ep_api', $('#sApi').value.trim()); toast('Connecting…'); S.loaded = false; load(); };
+  if($('#saveApi')) $('#saveApi').onclick = () => { LS.set('ep_api', $('#sApi').value.trim()); toast('Connecting…'); S.loaded = false; load(); };
   $('#sortPosters').onclick = async e => {
     const btn = e.currentTarget;
     await guarded(btn, async () => {
