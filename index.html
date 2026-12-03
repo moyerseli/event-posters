@@ -341,13 +341,17 @@ async function postWithRetry(url, body, retry){
       giveUp = setTimeout(() => { if(!done){ done = true; const e = new Error('timeout'); e.name = 'AbortError'; reject(e); } }, 90000);
     });
   }catch(e){
-    throw new Error(e && e.name === 'AbortError' ? 'Google took more than 90 seconds to answer. Try again in a moment.' : 'Couldn\'t reach Google. Check your internet connection and try again.');
+    throw new Error(e && e.name === 'AbortError'
+      ? 'Google took more than 90 seconds to answer. If this keeps happening, an ad blocker or privacy extension may be blocking Google: pause it for this site, or open the page in an incognito window.'
+      : 'Couldn\'t reach Google. Check your internet connection. If you use an ad blocker or privacy extension, pause it for this site, or open the page in an incognito window.');
   }finally{
     clearTimeout(retryTimer); clearTimeout(giveUp);
     ctrls.forEach(c => { if(c !== winner){ try{ c.abort(); }catch(e){} } });   // cancel only the slower request
   }
 }
+let API_CHANGES = 0;   // goes up whenever something other than loading is sent, see load()
 async function api(action, payload = {}){
+  if(action !== 'load') API_CHANGES++;
   const url = apiUrl();
   if(!url) return demoApi(action, payload);
   const body = JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload });
@@ -462,6 +466,45 @@ function niceName(e, original){
   return `${e.date} ${typeInfo(e).short} week ${e.week || ''} - ${original.replace(/\.[^.]+$/, '')}`.replace(/\s+/g,' ').trim() + ext;
 }
 
+// A copy of the last load is kept in this browser, so the page shows up right away on the next visit
+// (even on a slow phone connection) while fresh data comes from Google in the background.
+const SAVED = {
+  key(kind){ return 'ep_saved_' + kind; },
+  get(kind){
+    if(!apiUrl()) return null;
+    const v = LS.get(SAVED.key(kind), null);
+    return v && v.url === apiUrl() && Date.now() - v.at < 14*86400000 ? v.d : null;
+  },
+  set(kind, d){ if(!apiUrl()) return; const c = { ...d }; delete c.timing; LS.set(SAVED.key(kind), { at: Date.now(), url: apiUrl(), d: c }); },
+  clear(kind){ try{ localStorage.removeItem(SAVED.key(kind)); }catch(e){} },
+  same(a, b){ const strip = x => { const c = { ...x }; delete c.timing; return JSON.stringify(c); }; return strip(a) === strip(b); }
+};
+// The small "Updating…" tag in the corner while fresh data loads behind the saved copy.
+function updatingTag(state, retry){
+  let el = document.getElementById('updTag');
+  if(!state){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div'); el.id = 'updTag'; el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;top:10px;right:10px;z-index:90;background:#fff;color:#1f2328;border:1px solid #d0d7de;border-radius:999px;padding:6px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.12);display:flex;gap:8px;align-items:center;max-width:calc(100vw - 20px)';
+    document.body.appendChild(el);
+  }
+  if(state === 'failed'){
+    el.style.borderColor = '#f1b3ab';
+    el.innerHTML = '<span>Couldn\'t refresh, so this may be a little out of date.</span><button type="button" style="font:inherit;border:1px solid #d0d7de;background:#f6f8fa;border-radius:999px;padding:2px 10px;cursor:pointer">Try again</button>';
+    el.querySelector('button').onclick = () => { updatingTag(false); retry && retry(); };
+  } else {
+    el.style.borderColor = '#d0d7de';
+    el.innerHTML = '<span class="spin" style="width:12px;height:12px"></span><span>Updating…</span>';
+  }
+}
+// Don't redraw the page while someone is typing in it: wait until they click away.
+function renderWhenFree(render){
+  const a = document.activeElement, app = document.getElementById('app');
+  if(a && app && app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){
+    const once = () => { app.removeEventListener('focusout', once); setTimeout(render, 0); };
+    app.addEventListener('focusout', once);
+  } else render();
+}
 // While the first load is slow, tell people why instead of only spinning.
 function slowNotice(el){
   const msgs = [[6000, 'Still loading… Google is waking up the site.'], [25000, 'Still loading… this can take up to a minute when the site hasn\'t been used for a while.']];
@@ -504,24 +547,41 @@ const $ = (sel, root=document) => root.querySelector(sel);
 const posterDone = e => !!e.posterId;
 const formDone = e => { const f = S.forms[e.id]; return !!(f && f.done) || e.formManual === 'yes'; };
 
+function applyLoad(d){
+  Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, demo:!!d.demo });
+  FORMS = S.forms;
+  const t = S.events.find(e => e.id === S.target);
+  if(t && !S.quarterId) S.quarterId = t.quarterId;
+  if(!S.quarters.find(q => q.id === S.quarterId)) S.quarterId = quarterFor(S.me);
+}
 async function load(){
-  const stopSlow = slowNotice(document.getElementById('app'));
+  const changes = API_CHANGES;
+  // Show the copy saved from the last visit right away, then refresh it from Google.
+  let last = null;
+  if(!S.loaded){
+    const saved = SAVED.get('cf');
+    if(saved){ applyLoad(saved); S.loaded = true; render(); last = saved; }
+  }
+  const background = S.loaded;
+  const stopSlow = background ? () => {} : slowNotice(document.getElementById('app'));
+  if(background) updatingTag('loading');
   try{
     const d = await api('load');
-    stopSlow();
+    stopSlow(); updatingTag(false);
     if(d.demo && !(d.quarters||[]).length){   // demo preview: start with the sample schedule
       const st = starterSchedule();
       await api('saveCFs', { cfs:st.cfs, renames:{} }); await api('saveQuarter', { quarter:st.quarter, events:st.events });
       return load();
     }
-    Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, demo:!!d.demo });
-    FORMS = S.forms;
-    const t = S.events.find(e => e.id === S.target);
-    if(t) S.quarterId = t.quarterId;
-    if(!S.quarters.find(q => q.id === S.quarterId)) S.quarterId = quarterFor(S.me);
-    render();
+    if(API_CHANGES !== changes) return load();   // something was uploaded while this was loading: get the newer data
+    SAVED.set('cf', d);
+    if(last && SAVED.same(last, d)) return;   // nothing new
+    applyLoad(d); S.loaded = true;
+    renderWhenFree(render);
   }catch(err){
-    if(err.code === 'auth') return renderLogin(err.message);
+    stopSlow(); updatingTag(false);
+    if(err.code === 'auth'){ SAVED.clear('cf'); S.loaded = false; return renderLogin(err.message); }
+    if(background) return updatingTag('failed', load);   // keep showing what's on screen
     $('#app').innerHTML = `<div class="card pad"><h2 style="margin-top:0">Couldn't load</h2><p>${esc(err.message)}</p><button class="btn" id="retry">Try again</button></div>`;
     $('#retry').onclick = load;
   }
