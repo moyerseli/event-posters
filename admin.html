@@ -626,8 +626,9 @@ function jumpToTarget(){
   const target = new URLSearchParams(location.search).get('event');
   if(target && !S._jumped){ S._jumped = true; const ev = S.events.find(e=>e.id===target); if(ev){ S.quarterId = ev.quarterId; S.tab='schedule'; render(); const el = document.getElementById('ev-'+CSS.escape(target)); if(el){ el.scrollIntoView({block:'center'}); el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'), 3000); } } }
 }
-async function load(){
-  S._t0 = performance.now();
+// prefetched: data that came with the sign-in answer, so there's no second wait for Google.
+async function load(prefetched){
+  S._t0 = S._t0 && prefetched ? S._t0 : performance.now();
   const changes = API_CHANGES;
   // Show the copy saved from the last visit right away (only when signed in), then refresh it.
   let last = null;
@@ -639,9 +640,9 @@ async function load(){
   const stopSlow = background ? () => {} : slowNotice(document.getElementById('app'));
   if(background) updatingTag('loading');
   try{
-    const d = await api('load');
+    const d = prefetched || await api('load');
     stopSlow(); updatingTag(false);
-    if(API_CHANGES !== changes) return load();   // something was changed while this was loading: get the newer data
+    if(!prefetched && API_CHANGES !== changes) return load();   // something was changed while this was loading: get the newer data
     if(d.role !== 'admin'){ SAVED.clear('admin'); S.loaded = false; renderLogin({ setup: d.staffSetup }); return; }
     SAVED.set('admin', d);
     S.timing = d.timing ? { ...d.timing, roundMs: Math.round(performance.now() - (S._t0 || 0)) } : null;
@@ -675,12 +676,19 @@ function renderLogin({ setup, msg } = {}){
     const bad = m => { $('#pwMsg').innerHTML = `<div class="msg bad">${esc(m)}</div>`; btn.disabled = false; };
     if(setup){ if(pw.length < 8) return bad('Use at least 8 characters.'); if(pw !== $('#pw2').value) return bad("The two passwords don't match."); }
     else if(!pw) return bad('Type the staff password.');
-    btn.disabled = true;
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Signing in…'; $('#pwMsg').innerHTML = '';
+    const slowTimer = setTimeout(() => { if(document.body.contains(btn)) $('#pwMsg').innerHTML = '<p class="muted" style="font-size:13px">Still waiting on Google… this can take a bit on a phone connection.</p>'; }, 6000);
+    const reset = () => { clearTimeout(slowTimer); btn.innerHTML = setup ? 'Create password and sign in' : 'Sign in'; };
     try{
+      S._t0 = performance.now();
       const r = await api(setup ? 'setPassword' : 'login', { password: pw });
+      reset();
       if(r.staffSetup) return renderLogin({ setup:true });
-      LS.set('ep_token', r.token); load();
-    }catch(err){ bad(err.message); }
+      LS.set('ep_token', r.token);
+      if(r.load && r.load.role === 'admin') return load(r.load);   // the data came with the sign-in
+      $('#app').innerHTML = '<div class="empty"><span class="spin"></span> <span class="slowmsg">Signed in. Loading the schedule…</span></div>';
+      load();
+    }catch(err){ reset(); bad(err.message); }
   };
   $('#pwGo').onclick = go;
   $('#app').querySelectorAll('input').forEach(i => i.onkeydown = e => { if(e.key === 'Enter') go(); });
