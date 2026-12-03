@@ -171,7 +171,7 @@
 const CONFIG = {
   // Paste your Apps Script web app URL here (ends in /exec). Leave blank to run in demo mode.
   // It can also be set from the Settings tab, which saves it in that browser only.
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbyh2D_Jy_sRUR12eg9C1PvsBpwruIS4hiVBFz8NopGtC9M1JWGZhcMd26_Coni3jnaqJA/exec',
 
   // The kinds of events. day: 1 = Monday … 5 = Friday.
   // onHoliday: 'next-day' moves the event to the next non-holiday day; 'skip' leaves that week out.
@@ -443,6 +443,7 @@ async function demoApi(action, p){
       return ok({ sent, skipped, demo:true });
     }
     case 'formHeaders': throw new Error('Connect the site to your Apps Script first (above). Demo mode can\'t read Google Sheets.');
+    case 'organizePosters': throw new Error('Connect the site to your Apps Script first. Demo mode doesn\'t use Google Drive.');
     default: throw new Error('Unknown action '+action);
   }
 }
@@ -536,7 +537,7 @@ function formDone(e){ const f = S.forms[e.id]; return !!(f && f.done) || e.formM
 async function load(){
   try{
     const d = await api('load');
-    Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', loaded:true });
+    Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterFolders:d.posterFolders||{}, loaded:true });
     FORMS = S.forms;
     if(S.role !== 'admin'){ renderLogin({ setup: d.staffSetup }); return; }
     if(!S.quarters.find(q=>q.id===S.quarterId)) S.quarterId = pickCurrentQuarter(S.quarters);
@@ -632,6 +633,7 @@ function renderSchedule(){
     <div class="toolbar">
       <button class="btn primary" id="pdfBtn">⬇ Printable PDF of posters</button>
       ${isAdmin() ? `<button class="btn" id="remindAll">✉ Email reminders for missing items</button><button class="btn" id="addEv">+ Add event</button>` : ''}
+      ${(S.posterFolders||{})[q.id] ? `<a class="btn" href="${esc(S.posterFolders[q.id])}" target="_blank" rel="noopener">📁 ${esc(q.name)} posters in Drive</a>` : ''}
       <span class="muted" style="font-size:13px">CFs upload on the <a href="index.html" target="_blank" rel="noopener">CF upload page</a>. You can also drop a file onto an event here.</span>
     </div>
     <div id="pdfMsg"></div>
@@ -980,11 +982,19 @@ function renderSettings(){
     <div class="field"><label>Responses sheet link</label><input type="url" id="sFormSheet" value="${esc(st.formSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…">
       <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
     <button class="btn" id="checkForm">Check sheet and pick columns</button>
-    <div id="formCols">${colPickers(st, null)}</div></div>
+    <div id="formSaved"></div><div id="formCols">${colPickers(st, null)}</div></div>
+
+  <div class="card section"><h2>Poster storage</h2><p>Every uploaded poster is saved in Google Drive, in a folder for its quarter (like "Winter 2027") inside one main posters folder. The quarter folders are made automatically.</p>
+    <div class="field"><label>Main posters folder (Google Drive link)</label><input type="url" id="sFolder" value="${esc(st.posterFolderUrl||'')}" placeholder="Leave blank to use the &quot;Event Posters&quot; folder the site made in your Drive">
+      <div class="hint">Open the folder in Google Drive and copy the address bar. The Google account that runs the Apps Script must be able to edit it. Changing it only affects new uploads until you click "Sort posters" below.</div></div>
+    ${st.posterFolderError ? `<div class="msg bad">${esc(st.posterFolderError)}</div>` : ''}
+    <div class="toolbar">${st.posterFolderLink ? `<a class="btn" href="${esc(st.posterFolderLink)}" target="_blank" rel="noopener">📁 Open the posters folder</a>` : ''}
+      <button class="btn" id="sortPosters">Sort posters into quarter folders</button></div><div id="sortMsg"></div></div>
 
   <div class="card section"><h2>Reminders</h2><p>Emails go to the CFs assigned to an event that's still missing its poster or program form.</p>
     <div class="row2"><div class="field"><label>Days before the event to remind</label><input type="text" id="sDays" value="${esc(st.reminderDays||'7,3,1')}"><div class="hint">Comma-separated. Needs the daily reminder turned on in Apps Script (run <code>setupDailyReminders</code> once).</div></div>
     <div class="field"><label>Email sender name</label><input type="text" id="sSender" value="${esc(st.senderName||'Finn Hall Events')}"></div></div>
+    <div class="field"><label>Replies go to</label><input type="email" id="sReply" value="${esc(st.replyTo||'')}" placeholder="your @scu.edu email"><div class="hint">When a CF hits Reply, it goes here. A real school address also helps keep reminders out of spam.</div></div>
     <div class="row2"><div class="field"><label>CF upload page link (used in emails)</label><input type="url" id="sSite" value="${esc(st.siteUrl||'')}" placeholder="https://moyerseli.github.io/event-posters/"><div class="hint">The main link of the site (not admin.html). Reminder emails link straight to the CF's event on it.</div></div>
     <div class="field"><label>Email me when a CF uploads a poster</label><input type="email" id="sNotify" value="${esc(st.notifyEmail||'')}" placeholder="optional, e.g. you@scu.edu"></div></div></div>
 
@@ -999,6 +1009,17 @@ function renderSettings(){
     <div class="field"><label>Type it again</label><input type="password" id="np2" autocomplete="new-password"></div>
     <div class="field"><label>&nbsp;</label><button class="btn" id="changePw">Change password</button></div></div>`}</div>`;
   $('#saveApi').onclick = () => { LS.set('ep_api', $('#sApi').value.trim()); toast('Connecting…'); S.loaded = false; load(); };
+  $('#sortPosters').onclick = async e => {
+    const btn = e.currentTarget;
+    await guarded(btn, async () => {
+      const folderNow = $('#sFolder').value.trim();
+      if(folderNow !== (S.settings.posterFolderUrl || '')){ await api('saveSettings', { settings:{ posterFolderUrl: folderNow } }); S.settings.posterFolderUrl = folderNow; }
+      const r = await api('organizePosters');
+      $('#sortMsg').innerHTML = `<div class="msg ok">Done. Moved ${r.moved} poster${r.moved===1?'':'s'} into quarter folders${r.already ? `, ${r.already} already in place` : ''}${r.missing ? `, ${r.missing} couldn't be found in Drive` : ''}.</div>`;
+      btn.disabled = false; btn.textContent = 'Sort posters into quarter folders';
+      const d = await api('load'); S.posterFolders = d.posterFolders || {}; S.settings = d.settings || S.settings;
+    });
+  };
   if($('#changePw')) $('#changePw').onclick = async e => {
     const a = $('#np1').value, b = $('#np2').value;
     if(a.length < 8) return toast('Use at least 8 characters', true);
@@ -1009,18 +1030,38 @@ function renderSettings(){
     const btn = e.currentTarget, url = $('#sFormSheet').value.trim(); if(!url) return toast('Paste the responses sheet link first', true);
     await guarded(btn, async () => {
       const r = await api('formHeaders', { url });
-      $('#formCols').innerHTML = `<div class="msg ok">Found "${esc(r.sheetName)}" with ${r.rowCount} response${r.rowCount===1?'':'s'} and ${r.headers.length} questions.</div>` + colPickers(S.settings, r);
+      const sameSheet = url === (S.settings.formSheetUrl || '');
+      $('#formCols').innerHTML = colPickers(sameSheet ? S.settings : {}, r);
+      // Save the link and columns right away so the events update without another click.
+      await saveFormSettings(r);
       btn.disabled = false; btn.textContent = 'Check sheet and pick columns';
     });
   };
-  $('#saveSettings').onclick = async e => {
-    const supplyBoxes = [...body.querySelectorAll('#supCols input')];
-    const settings = { formLink:$('#sFormLink').value.trim(), formSheetUrl:$('#sFormSheet').value.trim(), reminderDays:$('#sDays').value.trim(), senderName:$('#sSender').value.trim(),
-      siteUrl:$('#sSite').value.trim(), notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall', accessCode:$('#sCode').value.trim() };
+  // Saves the form section (links + column picks), reloads the responses and says how many events matched.
+  async function saveFormSettings(r){
+    const fs = readFormSettings();
+    await api('saveSettings', { settings: fs });
+    S.settings = { ...S.settings, ...fs };
+    const d = await api('load');
+    Object.assign(S, { events:(d.events||[]).map(normEvent), forms:d.forms||{}, formError:d.formError||'' }); FORMS = S.forms;
+    const matched = S.events.filter(e => (S.forms[e.id]||{}).responses && S.forms[e.id].responses.length);
+    const box = document.getElementById('formSaved');
+    const head = r ? `Found "${esc(r.sheetName)}" with ${r.rowCount} response${r.rowCount===1?'':'s'}. ` : '';
+    box.innerHTML = S.formError ? `<div class="msg bad">${head}Saved, but the site couldn't read it: ${esc(S.formError)}</div>`
+      : `<div class="msg ok">${head}<b>Saved.</b> ${matched.length} event${matched.length===1?' has':'s have'} a program form now${matched.length ? ': ' + matched.slice(0,6).map(e => esc(fmtDate(e.date) + ' ' + eventName(e))).join(', ') + (matched.length > 6 ? '…' : '') : ''}. Changing a column below saves it too.</div>`;
+  }
+  if(!body._formWatch) body._formWatch = true, body.addEventListener('change', ev => { if(ev.target.matches('#colDate, #colEmail, #colType, [data-fcol], #supCols input')) saveFormSettings().catch(err => toast(err.message, true)); });
+  function readFormSettings(){
+    const settings = { formLink:$('#sFormLink').value.trim(), formSheetUrl:$('#sFormSheet').value.trim() };
     if($('#colEmail')){ settings.formEmailCol = $('#colEmail').value; settings.formDateCol = $('#colDate').value; settings.formTypeCol = $('#colType').value;
-      settings.formSupplyCols = JSON.stringify(supplyBoxes.filter(i=>i.checked).map(i=>i.value));
+      settings.formSupplyCols = JSON.stringify([...body.querySelectorAll('#supCols input')].filter(i=>i.checked).map(i=>i.value));
       const fc = {}; body.querySelectorAll('[data-fcol]').forEach(sel => { fc[sel.dataset.fcol] = sel.value; }); settings.formFieldCols = JSON.stringify(fc); }
-    if(settings.formSheetUrl !== (S.settings.formSheetUrl||'') && !$('#colEmail')){ settings.formEmailCol = ''; settings.formDateCol = ''; settings.formTypeCol = ''; settings.formSupplyCols = ''; settings.formFieldCols = ''; }
+    else if(settings.formSheetUrl !== (S.settings.formSheetUrl||'')){ settings.formEmailCol = ''; settings.formDateCol = ''; settings.formTypeCol = ''; settings.formSupplyCols = ''; settings.formFieldCols = ''; }
+    return settings;
+  }
+  $('#saveSettings').onclick = async e => {
+    const settings = { ...readFormSettings(), reminderDays:$('#sDays').value.trim(), senderName:$('#sSender').value.trim(), replyTo:$('#sReply').value.trim(), posterFolderUrl:$('#sFolder').value.trim(),
+      siteUrl:$('#sSite').value.trim(), notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall', accessCode:$('#sCode').value.trim() };
     await guarded(e.currentTarget, async () => {
       await api('saveSettings', { settings });
       S.settings = { ...S.settings, ...settings }; toast('Settings saved'); await load();
@@ -1047,7 +1088,7 @@ function colPickers(st, r){
     ${fieldList.map(([k,label]) => `<div class="field"><label>${esc(label)}</label><select data-fcol="${k}">${opt(fcur(k))}</select></div>`).join('')}</div>
     <div class="field"><label>Other answers to show</label><div class="checks" id="supCols">${r.headers.filter(h => h !== g.timestamp).map(h =>
       `<label><input type="checkbox" value="${esc(h)}" ${(supSel ? supSel.includes(h) : !used.includes(h)) ? 'checked' : ''}>${esc(h)}</label>`).join('') || '<span class="muted">None</span>'}</div></div>
-    <div class="hint">Then click Save settings at the bottom.</div>`;
+    `;
 }
 
 load();
