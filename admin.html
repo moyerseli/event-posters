@@ -160,7 +160,7 @@
   <select id="quarterSel" aria-label="Quarter"></select>
   <button class="hdrlink" id="signOutTop" hidden style="background:none;cursor:pointer">Sign out</button>
 </div></header>
-<div class="wrap" id="app"><div class="empty"><span class="spin"></span> Loading…</div></div>
+<div class="wrap" id="app"><div class="empty"><span class="spin"></span> <span class="slowmsg">Loading…</span></div></div>
 
 <script>
 /* Event Posters. This page works on its own: index.html is the CF upload page, admin.html is the staff page.
@@ -383,7 +383,13 @@ function demoPosterDel(id){ demo.posters.delete(id); try{ localStorage.removeIte
 async function api(action, payload = {}){
   const url = apiUrl();
   if(!url) return demoApi(action, payload);
-  const res = await fetch(url, { method:'POST', body: JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload }) });
+  // Give up after 90 seconds instead of spinning forever.
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl && setTimeout(() => ctrl.abort(), 90000);
+  let res;
+  try{ res = await fetch(url, { method:'POST', body: JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload }), signal: ctrl ? ctrl.signal : undefined }); }
+  catch(e){ throw new Error(e && e.name === 'AbortError' ? 'Google took more than 90 seconds to answer. Try again in a moment.' : 'Couldn\'t reach Google. Check your internet connection and try again.'); }
+  finally{ if(timer) clearTimeout(timer); }
   let data;
   try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
   if(!data.ok) { const err = new Error(data.error || 'Something went wrong'); err.code = data.code; err.staffSetup = data.staffSetup; throw err; }
@@ -494,6 +500,12 @@ function niceName(e, original){
   return `${e.date} ${typeInfo(e).short} week ${e.week || ''} - ${original.replace(/\.[^.]+$/, '')}`.replace(/\s+/g,' ').trim() + ext;
 }
 
+// While the first load is slow, tell people why instead of only spinning.
+function slowNotice(el){
+  const msgs = [[6000, 'Still loading… Google is waking up the site.'], [25000, 'Still loading… this can take up to a minute when the site hasn\'t been used for a while.']];
+  const timers = msgs.map(([ms, text]) => setTimeout(() => { const t = el.querySelector('.slowmsg'); if(t) t.textContent = text; }, ms));
+  return () => timers.forEach(clearTimeout);
+}
 // Checks a picked file and turns it into what the backend stores: PDF, PNG or JPG.
 async function preparePoster(e, file){
   if(file.size > CONFIG.MAX_UPLOAD_MB*1024*1024) throw new Error(`That file is over ${CONFIG.MAX_UPLOAD_MB} MB. Export a smaller PDF or image.`);
@@ -535,9 +547,13 @@ function posterDone(e){ return !!e.posterId; }
 function formDone(e){ const f = S.forms[e.id]; return !!(f && f.done) || e.formManual === 'yes'; }
 
 async function load(){
+  S._t0 = performance.now();
+  const stopSlow = slowNotice(document.getElementById('app'));
   try{
     const d = await api('load');
+    stopSlow();
     Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterFolders:d.posterFolders||{}, loaded:true });
+    S.timing = d.timing ? { ...d.timing, roundMs: Math.round(performance.now() - (S._t0 || 0)) } : null;
     FORMS = S.forms;
     if(S.role !== 'admin'){ renderLogin({ setup: d.staffSetup }); return; }
     if(!S.quarters.find(q=>q.id===S.quarterId)) S.quarterId = pickCurrentQuarter(S.quarters);
@@ -1001,7 +1017,8 @@ function renderSettings(){
   <div class="card section"><h2>Site</h2>
     <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div>
     <div class="field"><label>CF code (upload page, optional)</label><input type="text" id="sCode" value="${esc(st.accessCode||'')}" placeholder="none"><div class="hint">Leave blank so CFs can open the upload page without a code. It never opens this staff page.</div></div></div></div>
-  <div class="toolbar"><button class="btn primary" id="saveSettings">Save settings</button></div>
+  <div class="toolbar"><button class="btn primary" id="saveSettings">Save settings</button>
+    ${S.timing ? `<span class="muted" style="font-size:12px;margin-left:auto">Last load: ${(S.timing.roundMs/1000).toFixed(1)} s total (Google script ${(S.timing.totalMs/1000).toFixed(1)} s: sheet ${(S.timing.sheetMs/1000).toFixed(1)} s, form ${(S.timing.formMs/1000).toFixed(1)} s)</span>` : ''}</div>
 
   <div class="card section" style="margin-top:22px"><h2>Staff password</h2><p>This page has one sign-in, for the ARD. Changing the password signs out every other browser. Forgot it? In Apps Script, run <code>resetStaffPassword</code>, then open this page to create a new one.</p>
     ${S.demo ? '<p class="muted" style="font-size:13px">Demo mode has no sign-in. It starts working once the site is connected to Apps Script.</p>' : `<div class="row3">
