@@ -94,7 +94,7 @@
 </head>
 <body>
 <header><div class="in"><small id="hall">Finn Hall</small><h1>Event posters</h1></div></header>
-<main id="app"><div class="empty"><span class="spin"></span> Loading…</div></main>
+<main id="app"><div class="empty"><span class="spin"></span> <span class="slowmsg">Loading…</span></div></main>
 
 <script>
 /* Event Posters. This page works on its own: index.html is the CF upload page, admin.html is the staff page.
@@ -317,7 +317,13 @@ function demoPosterDel(id){ demo.posters.delete(id); try{ localStorage.removeIte
 async function api(action, payload = {}){
   const url = apiUrl();
   if(!url) return demoApi(action, payload);
-  const res = await fetch(url, { method:'POST', body: JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload }) });
+  // Give up after 90 seconds instead of spinning forever.
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl && setTimeout(() => ctrl.abort(), 90000);
+  let res;
+  try{ res = await fetch(url, { method:'POST', body: JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload }), signal: ctrl ? ctrl.signal : undefined }); }
+  catch(e){ throw new Error(e && e.name === 'AbortError' ? 'Google took more than 90 seconds to answer. Try again in a moment.' : 'Couldn\'t reach Google. Check your internet connection and try again.'); }
+  finally{ if(timer) clearTimeout(timer); }
   let data;
   try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
   if(!data.ok) { const err = new Error(data.error || 'Something went wrong'); err.code = data.code; err.staffSetup = data.staffSetup; throw err; }
@@ -377,6 +383,7 @@ async function demoApi(action, p){
       return ok({ sent, skipped, demo:true });
     }
     case 'formHeaders': throw new Error('Connect the site to your Apps Script first (above). Demo mode can\'t read Google Sheets.');
+    case 'organizePosters': throw new Error('Connect the site to your Apps Script first. Demo mode doesn\'t use Google Drive.');
     default: throw new Error('Unknown action '+action);
   }
 }
@@ -427,6 +434,12 @@ function niceName(e, original){
   return `${e.date} ${typeInfo(e).short} week ${e.week || ''} - ${original.replace(/\.[^.]+$/, '')}`.replace(/\s+/g,' ').trim() + ext;
 }
 
+// While the first load is slow, tell people why instead of only spinning.
+function slowNotice(el){
+  const msgs = [[6000, 'Still loading… Google is waking up the site.'], [25000, 'Still loading… this can take up to a minute when the site hasn\'t been used for a while.']];
+  const timers = msgs.map(([ms, text]) => setTimeout(() => { const t = el.querySelector('.slowmsg'); if(t) t.textContent = text; }, ms));
+  return () => timers.forEach(clearTimeout);
+}
 // Checks a picked file and turns it into what the backend stores: PDF, PNG or JPG.
 async function preparePoster(e, file){
   if(file.size > CONFIG.MAX_UPLOAD_MB*1024*1024) throw new Error(`That file is over ${CONFIG.MAX_UPLOAD_MB} MB. Export a smaller PDF or image.`);
@@ -464,8 +477,10 @@ const posterDone = e => !!e.posterId;
 const formDone = e => { const f = S.forms[e.id]; return !!(f && f.done) || e.formManual === 'yes'; };
 
 async function load(){
+  const stopSlow = slowNotice(document.getElementById('app'));
   try{
     const d = await api('load');
+    stopSlow();
     if(d.demo && !(d.quarters||[]).length){   // demo preview: start with the sample schedule
       const st = starterSchedule();
       await api('saveCFs', { cfs:st.cfs, renames:{} }); await api('saveQuarter', { quarter:st.quarter, events:st.events });
@@ -485,7 +500,7 @@ async function load(){
 }
 
 function renderLogin(msg){
-  $('#app').innerHTML = `<div class="card login"><h2 style="margin-top:0">Enter the CF code</h2><p class="sub" style="margin-top:0">Your ARD or hall staff has it.</p>
+  $('#app').innerHTML = `<div class="card login"><h2 style="margin-top:0">Enter the CF code</h2><p class="sub" style="margin-top:0">Your ARD has it.</p>
     <input type="password" id="code" placeholder="Code" autofocus><button class="btn primary" id="go">Continue</button>
     ${msg && msg !== 'Access code needed' ? `<p style="color:#b42318;font-size:14px">${esc(msg)}</p>` : ''}</div>`;
   const go = () => { LS.set('ep_code', $('#code').value.trim()); load(); };
