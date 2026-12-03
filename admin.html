@@ -392,14 +392,20 @@ async function postWithRetry(url, body, retry){
   let retryTimer = null, giveUp = null, winner = null;
   try{
     return await new Promise((resolve, reject) => {
-      let pending = 0, done = false;
+      let pending = 0, done = false, sent = 0;
       const go = () => {
+        sent++;
         const c = typeof AbortController !== 'undefined' ? new AbortController() : null;
         if(c) ctrls.push(c);
         pending++;
         fetch(url, { method:'POST', body, signal: c ? c.signal : undefined }).then(r => {
           if(done) return; done = true; winner = c; resolve(r);
-        }, e => { if(--pending === 0 && !done && !retryTimer){ done = true; reject(e); } });
+        }, e => {
+          pending--;
+          if(done) return;
+          if(retry && sent < 2){ clearTimeout(retryTimer); retryTimer = null; go(); return; }   // failed outright: try again now
+          if(pending === 0 && !retryTimer){ done = true; reject(e); }
+        });
       };
       go();
       if(retry) retryTimer = setTimeout(() => { retryTimer = null; if(!done) go(); }, 15000);
@@ -414,6 +420,8 @@ async function postWithRetry(url, body, retry){
     ctrls.forEach(c => { if(c !== winner){ try{ c.abort(); }catch(e){} } });   // cancel only the slower request
   }
 }
+// Requests that do the same thing if they arrive twice, so a stuck one can simply be sent again.
+const SAFE_TO_RESEND = ['load', 'removePoster', 'setFormManual', 'posterLink', 'getPoster', 'formHeaders'];
 let API_CHANGES = 0;   // goes up whenever something other than loading is sent, see load()
 // Uploads use a plain request like everything else. (Tracking upload progress made the browser send an extra
 // "preflight" check first, which Google's script server doesn't answer, so uploads failed.)
@@ -426,7 +434,7 @@ async function api(action, payload = {}, opts = {}){
   let slowTimer = null;
   if(opts.onProgress){ opts.onProgress('sending', body.length); slowTimer = setTimeout(() => opts.onProgress('slow', body.length), 10000); }
   let res;
-  try{ res = await postWithRetry(url, body, action === 'load'); } finally { clearTimeout(slowTimer); }
+  try{ res = await postWithRetry(url, body, SAFE_TO_RESEND.includes(action)); } finally { clearTimeout(slowTimer); }
   let data;
   try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
   if(!data.ok) { const err = new Error(data.error || 'Something went wrong'); err.code = data.code; err.staffSetup = data.staffSetup; throw err; }
@@ -537,9 +545,53 @@ function niceName(e, original){
   return `${e.date} ${typeInfo(e).short} week ${e.week || ''} - ${original.replace(/\.[^.]+$/, '')}`.replace(/\s+/g,' ').trim() + ext;
 }
 
+// Uploading a poster. Sometimes Google saves the file but its answer never makes it back to the page
+// (the answer comes back through a second Google address that can get stuck or blocked). So if there's
+// no answer after 20 seconds, the page checks whether the poster arrived anyway; if it didn't, the
+// upload is sent once more. Whichever happens first counts.
+async function uploadPosterSafely(e, payload, onProgress){
+  if(!apiUrl()) return api('uploadPoster', payload);
+  const prevAt = e.posterAt || '';
+  const arrived = async () => {
+    try{
+      const d = await api('load');
+      const x = (d.events || []).find(ev => ev.id === e.id);
+      return x && x.posterId && x.posterName === payload.name && x.posterAt !== prevAt ? { event: x } : null;
+    }catch(err){ return null; }
+  };
+  return await new Promise((resolve, reject) => {
+    let done = false, sends = 0, lastErr = null;
+    const timers = [];
+    const finish = (fn, v) => { if(done) return; done = true; timers.forEach(clearTimeout); fn(v); };
+    const send = () => {
+      sends++;
+      api('uploadPoster', payload, { onProgress: sends === 1 ? onProgress : null })
+        .then(r => finish(resolve, r), err => {
+          lastErr = err;
+          if(!/Couldn't reach Google|90 seconds/.test(err.message)) finish(reject, err);   // a real answer from Google, e.g. file too big
+        });
+    };
+    const check = async (resendIfMissing) => {
+      if(done) return;
+      onProgress('checking');
+      const r = await arrived();
+      if(r) return finish(resolve, r);
+      if(done) return;
+      if(resendIfMissing && sends < 2){ onProgress('again'); send(); }
+    };
+    send();
+    timers.push(setTimeout(() => check(true), 20000));
+    timers.push(setTimeout(() => check(false), 45000));
+    timers.push(setTimeout(() => check(false), 70000));
+    timers.push(setTimeout(async () => { await check(false); finish(reject, lastErr || new Error('The upload didn\'t go through. Try again, or try a different browser or an incognito window.')); }, 95000));
+  });
+}
 // Turns upload progress into words for the status line.
 function uploadWords(stage, bytes){
-  const mb = bytes ? ` ${(bytes*0.75/1048576).toFixed(1)} MB` : '';
+  const n = bytes ? bytes*0.75 : 0;   // base64 text is about 4/3 the file's size
+  const mb = !n ? '' : n < 1048576 ? ` ${Math.max(1, Math.round(n/1024))} KB` : ` ${(n/1048576).toFixed(1)} MB`;
+  if(stage === 'checking') return 'Google is slow to answer. Checking whether the poster arrived…';
+  if(stage === 'again') return 'Sending it again…';
   return stage === 'slow' ? `Still uploading${mb}… this can take a bit on a slow connection.` : `Uploading${mb} and saving to Google Drive…`;
 }
 // A copy of the last load is kept in this browser, so the page shows up right away on the next visit
@@ -886,7 +938,7 @@ async function uploadPoster(e, file, card){
   try{
     status.innerHTML = '<span class="muted" style="font-size:13px"><span class="spin"></span> <span class="upw">Getting it ready…</span></span>';
     const words = t => { const w = status.querySelector('.upw'); if(w) w.textContent = t; };
-    const r = await api('uploadPoster', await preparePoster(e, file), { onProgress: (stage, n) => words(uploadWords(stage, n)) });
+    const r = await uploadPosterSafely(e, await preparePoster(e, file), (stage, n) => words(uploadWords(stage, n)));
     Object.assign(e, posterFields(r.event));
     toast('Poster uploaded ✓'); renderSchedule();
   }catch(err){ toast(err.message, true); renderSchedule(); }
