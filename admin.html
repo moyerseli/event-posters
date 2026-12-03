@@ -862,8 +862,19 @@ function wireCard(card){
     if(a === 'view') openPoster(ev());
     if(a === 'edit') openEvent(ev());
     if(a === 'remind') remind([id]);
-    if(a === 'rmposter'){ if(b.dataset.sure){ await guarded(b, async () => { await api('removePoster', { eventId:id }); Object.assign(ev(), { posterId:'', posterName:'', posterAt:'' }); toast('Poster removed'); renderSchedule(); }); } else { b.dataset.sure = 1; b.textContent = 'Click again to remove'; } }
-    if(a === 'manual'){ const v = ev().formManual === 'yes' ? '' : 'yes'; await guarded(b, async () => { await api('setFormManual', { id, value:v }); ev().formManual = v; renderSchedule(); }); }
+    // Remove and Mark received update the page right away; Google catches up in the background,
+    // and the change is undone on the page (with a message) if Google says no.
+    if(a === 'rmposter'){
+      if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Click again to remove'; return; }
+      const e = ev(), before = posterFields(e);
+      Object.assign(e, { posterId:'', posterName:'', posterMime:'', posterAt:'', posterBy:'', posterShared:'' }); renderSchedule(); toast('Poster removed');
+      api('removePoster', { eventId:id }).catch(err => { Object.assign(e, before); renderSchedule(); toast("Couldn't remove the poster: " + err.message, true); });
+    }
+    if(a === 'manual'){
+      const e = ev(), old = e.formManual, v = old === 'yes' ? '' : 'yes';
+      e.formManual = v; renderSchedule();
+      api('setFormManual', { id, value:v }).catch(err => { e.formManual = old; renderSchedule(); toast(err.message, true); });
+    }
   });
   input.onchange = () => { if(input.files[0]) uploadPoster(ev(), input.files[0], card); };
   card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag'); });
