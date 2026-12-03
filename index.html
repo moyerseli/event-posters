@@ -434,7 +434,7 @@ async function demoApi(action, p){
     default: throw new Error('Unknown action '+action);
   }
 }
-function posterFields(e){ if(!e) return {}; const { posterId, posterName, posterMime, posterAt, posterBy, lastReminder } = e; return { posterId, posterName, posterMime, posterAt, posterBy, lastReminder }; }
+function posterFields(e){ if(!e) return {}; const { posterId, posterName, posterMime, posterAt, posterBy, lastReminder, posterShared } = e; return { posterId, posterName, posterMime, posterAt, posterBy, lastReminder, posterShared }; }
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function typeInfo(e){ return CONFIG.EVENT_TYPES[e.type] || { name: e.title || 'Event', short:'Event', note:'' }; }
 // Program form answers by event id (each page sets this after loading).
@@ -570,7 +570,23 @@ function loadPdfJs(){
   }).catch(err => { pdfjsPromise = null; throw err; });
   return pdfjsPromise;
 }
+// "View": opens the poster in Google Drive's viewer in a new tab (fast). If the poster can't be shared by link
+// (some accounts don't allow it) or Apps Script hasn't been updated yet, it's shown on this page instead.
+const driveViewUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 async function openPoster(e){
+  if(!apiUrl() || !e.posterId) return showPosterHere(e);   // demo mode keeps posters in this browser
+  if(e.posterShared === 'yes'){ if(window.open(driveViewUrl(e.posterId), '_blank')) return; return showPosterHere(e); }
+  // Not shared yet: open the tab now (phones only allow it straight from the tap), then point it at the poster.
+  const w = window.open('', '_blank');
+  try{ if(w) w.document.write('<!doctype html><title>Opening poster…</title><body style="font:16px system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0;color:#555">Opening the poster…</body>'); }catch(x){}
+  let url = '';
+  try{ url = (await api('posterLink', { eventId:e.id })).url; }
+  catch(err){ if(!/Unknown action/.test(err.message)){ if(w) w.close(); return toast(err.message, true); } }
+  if(url){ e.posterShared = 'yes'; if(w && !w.closed){ w.location.replace(url); return; } if(window.open(url, '_blank')) return; }
+  if(w) w.close();
+  showPosterHere(e);
+}
+async function showPosterHere(e){
   document.getElementById('posterViewer')?.remove();
   const v = document.createElement('div'); v.id = 'posterViewer';
   v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Poster');
