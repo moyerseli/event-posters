@@ -570,21 +570,13 @@ function loadPdfJs(){
   }).catch(err => { pdfjsPromise = null; throw err; });
   return pdfjsPromise;
 }
-// "View": opens the poster in Google Drive's viewer in a new tab (fast). If the poster can't be shared by link
-// (some accounts don't allow it) or Apps Script hasn't been updated yet, it's shown on this page instead.
+// "View" always opens the poster in Google Drive. Older posters that aren't link-shared yet get shared
+// in the background so CFs can open them too (the ARD can always open them, since the files are theirs).
 const driveViewUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
-async function openPoster(e){
-  if(!apiUrl() || !e.posterId) return showPosterHere(e);   // demo mode keeps posters in this browser
-  if(e.posterShared === 'yes'){ if(window.open(driveViewUrl(e.posterId), '_blank')) return; return showPosterHere(e); }
-  // Not shared yet: open the tab now (phones only allow it straight from the tap), then point it at the poster.
-  const w = window.open('', '_blank');
-  try{ if(w) w.document.write('<!doctype html><title>Opening poster…</title><body style="font:16px system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0;color:#555">Opening the poster…</body>'); }catch(x){}
-  let url = '';
-  try{ url = (await api('posterLink', { eventId:e.id })).url; }
-  catch(err){ if(!/Unknown action/.test(err.message)){ if(w) w.close(); return toast(err.message, true); } }
-  if(url){ e.posterShared = 'yes'; if(w && !w.closed){ w.location.replace(url); return; } if(window.open(url, '_blank')) return; }
-  if(w) w.close();
-  showPosterHere(e);
+function openPoster(e){
+  if(!apiUrl() || !e.posterId) return showPosterHere(e);   // demo mode only: posters live in this browser
+  window.open(driveViewUrl(e.posterId), '_blank', 'noopener');
+  if(e.posterShared !== 'yes'){ e.posterShared = 'yes'; api('posterLink', { eventId:e.id }).catch(() => {}); }
 }
 async function showPosterHere(e){
   document.getElementById('posterViewer')?.remove();
