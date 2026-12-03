@@ -354,7 +354,8 @@ async function api(action, payload = {}){
   if(action !== 'load') API_CHANGES++;
   const url = apiUrl();
   if(!url) return demoApi(action, payload);
-  const body = JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload });
+  // The staff page marks its requests with staff:true (there's no staff sign-in).
+  const body = JSON.stringify({ action, code: LS.get('ep_code',''), ...(typeof EP_STAFF !== 'undefined' && EP_STAFF ? { staff: true } : {}), ...payload });
   const res = await postWithRetry(url, body, action === 'load');
   let data;
   try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
