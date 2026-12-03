@@ -350,27 +350,18 @@ async function postWithRetry(url, body, retry){
   }
 }
 let API_CHANGES = 0;   // goes up whenever something other than loading is sent, see load()
-// For uploads: same as a normal request, but reports how much of the file has been sent (0 to 1),
-// then 'saving' once it's all sent and Google is putting it in Drive.
-function postWithProgress(url, body, onProgress){
-  return new Promise((resolve, reject) => {
-    const x = new XMLHttpRequest();
-    x.open('POST', url); x.timeout = 180000;
-    x.upload.onprogress = ev => { if(ev.lengthComputable) onProgress(Math.min(1, ev.loaded / ev.total)); };
-    x.upload.onload = () => onProgress('saving');
-    x.onload = () => resolve({ json: async () => JSON.parse(x.responseText) });
-    x.ontimeout = () => reject(new Error('The upload took more than 3 minutes. Try a smaller file, or check your connection.'));
-    x.onerror = () => reject(new Error('Couldn\'t reach Google. Check your internet connection. If you use an ad blocker or privacy extension, pause it for this site, or open the page in an incognito window.'));
-    x.send(body);
-  });
-}
+// Uploads use a plain request like everything else. (Tracking upload progress made the browser send an extra
+// "preflight" check first, which Google's script server doesn't answer, so uploads failed.)
 async function api(action, payload = {}, opts = {}){
   if(action !== 'load') API_CHANGES++;
   const url = apiUrl();
   if(!url) return demoApi(action, payload);
   // The staff page marks its requests with staff:true (there's no staff sign-in).
   const body = JSON.stringify({ action, code: LS.get('ep_code',''), ...(typeof EP_STAFF !== 'undefined' && EP_STAFF ? { staff: true } : {}), ...payload });
-  const res = opts.onProgress && typeof XMLHttpRequest !== 'undefined' ? await postWithProgress(url, body, opts.onProgress) : await postWithRetry(url, body, action === 'load');
+  let slowTimer = null;
+  if(opts.onProgress){ opts.onProgress('sending', body.length); slowTimer = setTimeout(() => opts.onProgress('slow', body.length), 10000); }
+  let res;
+  try{ res = await postWithRetry(url, body, action === 'load'); } finally { clearTimeout(slowTimer); }
   let data;
   try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
   if(!data.ok) { const err = new Error(data.error || 'Something went wrong'); err.code = data.code; err.staffSetup = data.staffSetup; throw err; }
@@ -482,7 +473,10 @@ function niceName(e, original){
 }
 
 // Turns upload progress into words for the status line.
-function uploadWords(p){ return p === 'saving' ? 'Saving to Google Drive…' : `Uploading… ${Math.round(p*100)}%`; }
+function uploadWords(stage, bytes){
+  const mb = bytes ? ` ${(bytes*0.75/1048576).toFixed(1)} MB` : '';
+  return stage === 'slow' ? `Still uploading${mb}… this can take a bit on a slow connection.` : `Uploading${mb} and saving to Google Drive…`;
+}
 // A copy of the last load is kept in this browser, so the page shows up right away on the next visit
 // (even on a slow phone connection) while fresh data comes from Google in the background.
 const SAVED = {
@@ -812,7 +806,7 @@ async function upload(e, file, el){
   try{
     const payload = await preparePoster(e, file);
     payload.by = S.me;
-    const r = await api('uploadPoster', payload, { onProgress: p => words(uploadWords(p)) });
+    const r = await api('uploadPoster', payload, { onProgress: (stage, n) => words(uploadWords(stage, n)) });
     Object.assign(e, posterFields(r.event));
     toast('Thanks! Your poster is in ✓');
     render();
