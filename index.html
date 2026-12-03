@@ -307,7 +307,12 @@ const LS = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
-function apiUrl(){ return (LS.get('ep_api', '') || CONFIG.API_URL || '').trim(); }
+// The link built into the page always wins. A link saved in this browser (Settings → Connection) is only used
+// when the page has none built in; an old saved link used to override it and kept talking to an old deployment.
+function apiUrl(){
+  if(CONFIG.API_URL){ if(LS.get('ep_api', '')) LS.set('ep_api', ''); return CONFIG.API_URL.trim(); }
+  return (LS.get('ep_api', '') || '').trim();
+}
 const demo = { posters: new Map() };
 // Demo posters are kept in this browser (if they fit) so both pages can see them.
 function demoPosterGet(id){ return demo.posters.get(id) || LS.get('ep_dp_'+id, null); }
