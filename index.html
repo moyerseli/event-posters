@@ -485,7 +485,7 @@ async function load(){
 }
 
 function renderLogin(msg){
-  $('#app').innerHTML = `<div class="card login"><h2 style="margin-top:0">Enter the CF code</h2><p class="sub" style="margin-top:0">Your RA or hall staff has it.</p>
+  $('#app').innerHTML = `<div class="card login"><h2 style="margin-top:0">Enter the CF code</h2><p class="sub" style="margin-top:0">Your ARD or hall staff has it.</p>
     <input type="password" id="code" placeholder="Code" autofocus><button class="btn primary" id="go">Continue</button>
     ${msg && msg !== 'Access code needed' ? `<p style="color:#b42318;font-size:14px">${esc(msg)}</p>` : ''}</div>`;
   const go = () => { LS.set('ep_code', $('#code').value.trim()); load(); };
@@ -506,7 +506,7 @@ function render(){
   document.title = `${S.settings.hallName || 'Finn Hall'} · Event posters`;
   const app = $('#app');
   const banner = S.demo ? `<div class="banner"><b>Preview.</b> This is the page CFs see. It isn't connected to Google yet, so uploads stay in this browser.</div>` : '';
-  const footer = `<footer>Questions about your event? Ask your RA.</footer>`;
+  const footer = `<footer>Questions about your event? Ask your ARD.</footer>`;
   if(!S.quarters.length){ app.innerHTML = banner + `<div class="card empty">No events are scheduled yet. Check back soon.</div>` + footer; return; }
   const names = allNames();
   if(!S.me || !names.includes(S.me)){
@@ -531,7 +531,7 @@ function render(){
     ${mine.length ? `<p class="sub" style="margin:0">${todo ? `You have <b>${todo} thing${todo===1?'':'s'}</b> left to turn in.` : upcoming.length ? 'You\'re all set for your upcoming events. Thank you!' : ''}</p>` : ''}
     ${target ? `<h3 class="sec">The event from your link</h3>${card(target)}` : ''}
     <h3 class="sec">Your events${qs.length > 1 ? ' · ' + esc((qs.find(q=>q.id===S.quarterId)||{}).name || '') : ''}</h3>
-    ${upcoming.map(card).join('') || `<div class="card empty">${mine.length ? 'No more upcoming events this quarter.' : 'You\'re not assigned to any events this quarter yet. If that seems wrong, ask your RA.'}</div>`}
+    ${upcoming.map(card).join('') || `<div class="card empty">${mine.length ? 'No more upcoming events this quarter.' : 'You\'re not assigned to any events this quarter yet. If that seems wrong, ask your ARD.'}</div>`}
     ${past.length ? `<h3 class="sec">Past</h3>${past.map(card).join('')}` : ''}
     ${others.length ? `<details class="others"><summary>Uploading for a different event?</summary><div class="card" style="margin-top:8px">${others.map(mini).join('')}</div></details>` : ''}
     ${footer}`;
@@ -566,7 +566,7 @@ function card(e){
       </div>
       <div class="step ${fd?'done':''}"><div class="lbl">2 · Program form</div>
         ${fd ? `<div class="status"><span class="tick">✓</span>Form received</div>${sup ? `<details class="sup"><summary>What you submitted</summary><div class="supbox">${sup}</div></details>` : ''}`
-        : `<div class="sub" style="margin:0 0 10px">Title, description, goals, and a shopping list with costs. Use this event's date as the program date.</div>${formLink ? `<a class="btn primary" href="${esc(formLink)}" target="_blank" rel="noopener">Open the program form ↗</a>` : '<div class="sub">Your RA will send you the form.</div>'}
+        : `<div class="sub" style="margin:0 0 10px">Title, description, goals, and a shopping list with costs. Use this event's date as the program date.</div>${formLink ? `<a class="btn primary" href="${esc(formLink)}" target="_blank" rel="noopener">Open the program form ↗</a>` : '<div class="sub">Your ARD will send you the form.</div>'}
           <div class="sub">It can take a minute to show up here after you submit.</div>`}
       </div>
     </div>
