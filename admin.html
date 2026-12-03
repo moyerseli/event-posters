@@ -158,7 +158,6 @@
   <div class="spacer"></div>
   <a class="hdrlink" href="index.html" target="_blank" rel="noopener">CF upload page ↗</a>
   <select id="quarterSel" aria-label="Quarter"></select>
-  <button class="hdrlink" id="signOutTop" hidden style="background:none;cursor:pointer">Sign out</button>
 </div></header>
 <div class="wrap" id="app"><div class="empty"><span class="spin"></span> <span class="slowmsg">Loading…</span></div></div>
 
@@ -420,7 +419,8 @@ async function api(action, payload = {}){
   if(action !== 'load') API_CHANGES++;
   const url = apiUrl();
   if(!url) return demoApi(action, payload);
-  const body = JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload });
+  // The staff page marks its requests with staff:true (there's no staff sign-in).
+  const body = JSON.stringify({ action, code: LS.get('ep_code',''), ...(typeof EP_STAFF !== 'undefined' && EP_STAFF ? { staff: true } : {}), ...payload });
   const res = await postWithRetry(url, body, action === 'load');
   let data;
   try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
@@ -610,6 +610,7 @@ function pickCurrentQuarter(quarters){
 /* ============================================================
    State & rendering
    ============================================================ */
+var EP_STAFF = true;   // no sign-in: this page always opens straight to the schedule
 const S = { quarters:[], events:[], cfs:[], settings:{}, forms:{}, role:'admin', demo:false, tab:'schedule', filter:'all', quarterId: LS.get('ep_quarter',''), formError:'', loaded:false };
 const $ = (sel, root=document) => root.querySelector(sel);
 const isAdmin = () => S.role === 'admin';
@@ -632,7 +633,7 @@ async function load(prefetched){
   const changes = API_CHANGES;
   // Show the copy saved from the last visit right away (only when signed in), then refresh it.
   let last = null;
-  if(!S.loaded && LS.get('ep_token','')){
+  if(!S.loaded){
     const saved = SAVED.get('admin');
     if(saved && saved.role === 'admin'){ applyLoad(saved); S.timing = null; render(); jumpToTarget(); last = saved; }
   }
@@ -643,7 +644,6 @@ async function load(prefetched){
     const d = prefetched || await api('load');
     stopSlow(); updatingTag(false);
     if(!prefetched && API_CHANGES !== changes) return load();   // something was changed while this was loading: get the newer data
-    if(d.role !== 'admin'){ SAVED.clear('admin'); S.loaded = false; renderLogin({ setup: d.staffSetup }); return; }
     SAVED.set('admin', d);
     S.timing = d.timing ? { ...d.timing, roundMs: Math.round(performance.now() - (S._t0 || 0)) } : null;
     if(last && SAVED.same(last, d)){ if(S.tab === 'settings') renderWhenFree(render); return; }   // nothing new
@@ -651,51 +651,10 @@ async function load(prefetched){
     renderWhenFree(() => { render(); jumpToTarget(); });
   }catch(err){
     stopSlow(); updatingTag(false);
-    if(err.code === 'auth'){ SAVED.clear('admin'); S.loaded = false; renderLogin({ setup: err.staffSetup }); return; }
     if(background){ updatingTag('failed', load); return; }   // keep showing what's on screen
     $('#app').innerHTML = `<div class="card section" style="margin-top:20px"><h2>Couldn't load the site</h2><p>${esc(err.message)}</p>
       <button class="btn" onclick="load()">Try again</button>${CONFIG.API_URL ? '' : ` <button class="btn" onclick="LS.set('ep_api','');load()">Use demo mode instead</button>`}</div>`;
   }
-}
-
-// One staff sign-in, for the ARD. The first visit after setup creates the password.
-function renderLogin({ setup, msg } = {}){
-  $('#signOutTop').hidden = true; $('#quarterSel').style.display = 'none';
-  $('#app').innerHTML = setup
-    ? `<div class="card login"><h2 style="margin-top:0">Create the staff password</h2>
-        <p class="muted" style="margin-top:0">This page is only for the ARD. Pick a password (at least 8 characters). You'll use it to sign in from now on, and CFs won't be able to open this page.</p>
-        <div class="field"><input type="password" id="pw1" placeholder="New password" autocomplete="new-password" autofocus></div>
-        <div class="field"><input type="password" id="pw2" placeholder="Type it again" autocomplete="new-password"></div>
-        <button class="btn primary" id="pwGo">Create password and sign in</button><div id="pwMsg"></div></div>`
-    : `<div class="card login"><h2 style="margin-top:0">Staff sign in</h2>
-        <p class="muted" style="margin-top:0">For the ARD only. CFs upload posters on the <a href="index.html">CF upload page</a>.</p>
-        <div class="field"><input type="password" id="pw1" placeholder="Staff password" autocomplete="current-password" autofocus></div>
-        <button class="btn primary" id="pwGo">Sign in</button><div id="pwMsg">${msg ? `<div class="msg bad">${esc(msg)}</div>` : ''}</div></div>`;
-  const go = async () => {
-    const pw = $('#pw1').value, btn = $('#pwGo');
-    const bad = m => { $('#pwMsg').innerHTML = `<div class="msg bad">${esc(m)}</div>`; btn.disabled = false; };
-    if(setup){ if(pw.length < 8) return bad('Use at least 8 characters.'); if(pw !== $('#pw2').value) return bad("The two passwords don't match."); }
-    else if(!pw) return bad('Type the staff password.');
-    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Signing in…'; $('#pwMsg').innerHTML = '';
-    const slowTimer = setTimeout(() => { if(document.body.contains(btn)) $('#pwMsg').innerHTML = '<p class="muted" style="font-size:13px">Still waiting on Google… this can take a bit on a phone connection.</p>'; }, 6000);
-    const reset = () => { clearTimeout(slowTimer); btn.innerHTML = setup ? 'Create password and sign in' : 'Sign in'; };
-    try{
-      S._t0 = performance.now();
-      const r = await api(setup ? 'setPassword' : 'login', { password: pw });
-      reset();
-      if(r.staffSetup) return renderLogin({ setup:true });
-      LS.set('ep_token', r.token);
-      if(r.load && r.load.role === 'admin') return load(r.load);   // the data came with the sign-in
-      $('#app').innerHTML = '<div class="empty"><span class="spin"></span> <span class="slowmsg">Signed in. Loading the schedule…</span></div>';
-      load();
-    }catch(err){ reset(); bad(err.message); }
-  };
-  $('#pwGo').onclick = go;
-  $('#app').querySelectorAll('input').forEach(i => i.onkeydown = e => { if(e.key === 'Enter') go(); });
-}
-async function signOut(){
-  try{ await api('logout'); }catch(e){}
-  LS.set('ep_token', ''); SAVED.clear('admin'); S.loaded = false; renderLogin({});
 }
 
 function render(){
@@ -704,7 +663,6 @@ function render(){
   const qs = [...S.quarters].sort((a,b)=>a.start.localeCompare(b.start));
   $('#quarterSel').innerHTML = qs.length ? qs.map(q => `<option value="${esc(q.id)}" ${q.id===S.quarterId?'selected':''}>${esc(q.name)}</option>`).join('') : '<option>No quarters yet</option>';
   $('#quarterSel').onchange = e => { S.quarterId = e.target.value; LS.set('ep_quarter', S.quarterId); render(); };
-  const so = $('#signOutTop'); so.hidden = S.demo; so.onclick = signOut;
   $('#quarterSel').style.display = '';
   const tabs = [['schedule','Schedule'], ['cfs','CFs'], ...(isAdmin() ? [['quarters','Quarters'], ['settings','Settings']] : [])];
   if(!tabs.find(t=>t[0]===S.tab)) S.tab = 'schedule';
@@ -1117,15 +1075,9 @@ function renderSettings(){
 
   <div class="card section"><h2>Site</h2>
     <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div>
-    <div class="field"><label>CF code (upload page, optional)</label><input type="text" id="sCode" value="${esc(st.accessCode||'')}" placeholder="none"><div class="hint">Leave blank so CFs can open the upload page without a code. It never opens this staff page.</div></div></div></div>
+    <div class="field"><label>CF code (upload page, optional)</label><input type="text" id="sCode" value="${esc(st.accessCode||'')}" placeholder="none"><div class="hint">Leave blank so CFs can open the upload page without a code. It's only for the upload page.</div></div></div></div>
   <div class="toolbar"><button class="btn primary" id="saveSettings">Save settings</button>
-    ${S.timing ? `<span class="muted" style="font-size:12px;margin-left:auto">Last load: ${(S.timing.roundMs/1000).toFixed(1)} s total (Google script ${(S.timing.totalMs/1000).toFixed(1)} s: sheet ${(S.timing.sheetMs/1000).toFixed(1)} s, form ${(S.timing.formMs/1000).toFixed(1)} s)</span>` : ''}</div>
-
-  <div class="card section" style="margin-top:22px"><h2>Staff password</h2><p>This page has one sign-in, for the ARD. Changing the password signs out every other browser. Forgot it? In Apps Script, run <code>resetStaffPassword</code>, then open this page to create a new one.</p>
-    ${S.demo ? '<p class="muted" style="font-size:13px">Demo mode has no sign-in. It starts working once the site is connected to Apps Script.</p>' : `<div class="row3">
-    <div class="field"><label>New password</label><input type="password" id="np1" autocomplete="new-password"></div>
-    <div class="field"><label>Type it again</label><input type="password" id="np2" autocomplete="new-password"></div>
-    <div class="field"><label>&nbsp;</label><button class="btn" id="changePw">Change password</button></div></div>`}</div>`;
+    ${S.timing ? `<span class="muted" style="font-size:12px;margin-left:auto">Last load: ${(S.timing.roundMs/1000).toFixed(1)} s total (Google script ${(S.timing.totalMs/1000).toFixed(1)} s: sheet ${(S.timing.sheetMs/1000).toFixed(1)} s, form ${(S.timing.formMs/1000).toFixed(1)} s)</span>` : ''}</div>`;
   if($('#saveApi')) $('#saveApi').onclick = () => { LS.set('ep_api', $('#sApi').value.trim()); toast('Connecting…'); S.loaded = false; load(); };
   $('#sortPosters').onclick = async e => {
     const btn = e.currentTarget;
@@ -1137,12 +1089,6 @@ function renderSettings(){
       btn.disabled = false; btn.textContent = 'Sort posters into quarter folders';
       const d = await api('load'); S.posterFolders = d.posterFolders || {}; S.settings = d.settings || S.settings;
     });
-  };
-  if($('#changePw')) $('#changePw').onclick = async e => {
-    const a = $('#np1').value, b = $('#np2').value;
-    if(a.length < 8) return toast('Use at least 8 characters', true);
-    if(a !== b) return toast("The two passwords don't match", true);
-    await guarded(e.currentTarget, async () => { const r = await api('changePassword', { password:a }); LS.set('ep_token', r.token); toast('Password changed. Other browsers are signed out.'); renderSettings(); });
   };
   $('#checkForm').onclick = async e => {
     const btn = e.currentTarget, url = $('#sFormSheet').value.trim(); if(!url) return toast('Paste the responses sheet link first', true);
