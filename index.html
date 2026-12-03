@@ -319,16 +319,39 @@ function demoPosterGet(id){ return demo.posters.get(id) || LS.get('ep_dp_'+id, n
 function demoPosterSet(id, f){ demo.posters.set(id, f); try{ localStorage.setItem('ep_dp_'+id, JSON.stringify(f)); }catch(e){} }
 function demoPosterDel(id){ demo.posters.delete(id); try{ localStorage.removeItem('ep_dp_'+id); }catch(e){} }
 
+// Sends a request to Apps Script. Gives up after 90 seconds instead of spinning forever. For loading (which only
+// reads), a second identical request goes out if Google hasn't answered in 15 seconds, and the first answer wins:
+// a request that gets stuck on Google's side usually goes through on the second try.
+async function postWithRetry(url, body, retry){
+  const ctrls = [];
+  let retryTimer = null, giveUp = null, winner = null;
+  try{
+    return await new Promise((resolve, reject) => {
+      let pending = 0, done = false;
+      const go = () => {
+        const c = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if(c) ctrls.push(c);
+        pending++;
+        fetch(url, { method:'POST', body, signal: c ? c.signal : undefined }).then(r => {
+          if(done) return; done = true; winner = c; resolve(r);
+        }, e => { if(--pending === 0 && !done && !retryTimer){ done = true; reject(e); } });
+      };
+      go();
+      if(retry) retryTimer = setTimeout(() => { retryTimer = null; if(!done) go(); }, 15000);
+      giveUp = setTimeout(() => { if(!done){ done = true; const e = new Error('timeout'); e.name = 'AbortError'; reject(e); } }, 90000);
+    });
+  }catch(e){
+    throw new Error(e && e.name === 'AbortError' ? 'Google took more than 90 seconds to answer. Try again in a moment.' : 'Couldn\'t reach Google. Check your internet connection and try again.');
+  }finally{
+    clearTimeout(retryTimer); clearTimeout(giveUp);
+    ctrls.forEach(c => { if(c !== winner){ try{ c.abort(); }catch(e){} } });   // cancel only the slower request
+  }
+}
 async function api(action, payload = {}){
   const url = apiUrl();
   if(!url) return demoApi(action, payload);
-  // Give up after 90 seconds instead of spinning forever.
-  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl && setTimeout(() => ctrl.abort(), 90000);
-  let res;
-  try{ res = await fetch(url, { method:'POST', body: JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload }), signal: ctrl ? ctrl.signal : undefined }); }
-  catch(e){ throw new Error(e && e.name === 'AbortError' ? 'Google took more than 90 seconds to answer. Try again in a moment.' : 'Couldn\'t reach Google. Check your internet connection and try again.'); }
-  finally{ if(timer) clearTimeout(timer); }
+  const body = JSON.stringify({ action, code: LS.get('ep_code',''), token: LS.get('ep_token',''), ...payload });
+  const res = await postWithRetry(url, body, action === 'load');
   let data;
   try{ data = await res.json(); }catch(e){ throw new Error('The Apps Script link did not answer with data. Check that it is deployed as a web app with access "Anyone".'); }
   if(!data.ok) { const err = new Error(data.error || 'Something went wrong'); err.code = data.code; err.staffSetup = data.staffSetup; throw err; }
