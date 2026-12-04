@@ -772,10 +772,18 @@ const $ = (sel, root=document) => root.querySelector(sel);
 const isAdmin = () => S.role === 'admin';
 function cfEmail(n){ return (S.cfs.find(c => c.name === n) || {}).email || ''; }
 function posterDone(e){ return !!e.posterId; }
+// Explains why posters from the form aren't showing up, when that's knowable.
+function posterSetupNote(){
+  if(S.demo || !apiUrl() || !S.settings.formSheetUrl || S.settings.formPosterCol === 'none') return '';
+  if(!S.backend) return 'the Apps Script is still running the old code, so it isn\'t looking for posters in the form yet. In Apps Script, paste in the new Code.gs and save, then go to <b>Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy</b>. Saving alone doesn\'t change the live site.';
+  const anyResponse = Object.values(S.forms||{}).some(f => (f.responses||[]).length);
+  if(anyResponse && !S.formPosterCol) return 'couldn\'t find a file upload question in the responses sheet. Make sure the form has one, or pick it under Settings → Program form → "Check sheet and pick columns".';
+  return '';
+}
 function formDone(e){ const f = S.forms[e.id]; return !!(f && f.done) || e.formManual === 'yes'; }
 
 function applyLoad(d){
-  Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterError:d.posterError||'', posterFolders:d.posterFolders||{}, loaded:true });
+  Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterError:d.posterError||'', backend:d.backend||0, formPosterCol:d.formPosterCol||'', posterFolders:d.posterFolders||{}, loaded:true });
   FORMS = S.forms;
   if(!S.quarters.find(q=>q.id===S.quarterId)) S.quarterId = pickCurrentQuarter(S.quarters);
 }
@@ -826,6 +834,7 @@ function render(){
     ${S.demo ? `<div class="banner"><b>Demo mode.</b> Not connected to Google Sheets yet, so changes stay in this browser and no emails are sent. Connect it in <a href="#" data-tab="settings">Settings</a>.</div>` : ''}
     ${S.formError && isAdmin() ? `<div class="banner"><b>Couldn't read the form responses sheet:</b> ${esc(S.formError)} <a href="#" data-tab="settings">Check the link in Settings</a>.</div>` : ''}
     ${S.posterError && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${esc(S.posterError)}</div>` : ''}
+    ${posterSetupNote() && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${posterSetupNote()}</div>` : ''}
     <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav>
     <div id="tabBody"></div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
@@ -886,10 +895,11 @@ function evCard(e){
   return `<div class="card ev ${tw ? 'now' : ''} ${e.date < todayStr() ? 'past' : ''}" id="ev-${esc(e.id)}" data-id="${esc(e.id)}">
     <div class="date"><div class="d">${fmtDate(e.date)}</div><div class="w">${e.week ? `“Week ${e.week}”` : ''}</div>${tw ? '<span class="thisweek">This week</span>' : ''}</div>
     <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span><div class="ename">${esc(eventName(e))}</div>
-      <div class="emeta">${kindLine(e) ? esc(kindLine(e))+' · ' : ''}${esc(e.time||'')}${t.note ? ' · '+esc(t.note) : ''}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
+      <div class="emeta">${[kindLine(e), e.custom ? e.time : '', t.note].filter(Boolean).map(esc).join(' · ')}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
     <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it on the CFs tab')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
     <div class="info poster"><div class="lbl">Poster</div>
       <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
+      ${!pd && f.posterFile && f.posterFile.id !== e.formPosterId ? `<div class="sub" style="color:#b45309">The form has a poster, but the site couldn't open the file.</div>` : ''}
       ${pd ? `<div class="sub">${e.posterFrom === 'form' ? 'From the form' + (e.posterBy ? ' ('+esc(e.posterBy)+')' : '') + ' · ' : (e.posterBy ? 'From '+esc(e.posterBy)+' · ' : '')}${esc(e.posterName||'')}</div>` : ''}
       <div class="rowbtns">${pd ? `<button class="btn small" data-act="view">View</button><button class="btn small" data-act="upload">Replace</button><button class="btn small ghost danger" data-act="rmposter">Remove</button>` : `<button class="btn small" data-act="upload">Upload poster</button>`}</div></div>
     <div class="info"><div class="lbl">Program form</div>
