@@ -156,14 +156,14 @@
 <header class="top"><div class="wrap">
   <h1><small id="hallName">Finn Hall</small>Event Posters · Staff</h1>
   <div class="spacer"></div>
-  <a class="hdrlink" href="index.html" target="_blank" rel="noopener">CF upload page ↗</a>
+  <a class="hdrlink" id="formHdrLink" href="#" target="_blank" rel="noopener" style="display:none">Program form ↗</a>
   <select id="quarterSel" aria-label="Quarter"></select>
 </div></header>
 <div class="wrap" id="app"><div class="empty"><span class="spin"></span> <span class="slowmsg">Loading…</span></div></div>
 
 <script>
-/* Event Posters. This page works on its own: index.html is the CF upload page, admin.html is the staff page.
-   Both pages have this same SETTINGS block. If you change it (for example API_URL), change it in both files. */
+/* Event Posters staff page. CFs send their program form and poster through the Google Form; index.html only
+   forwards old links to that form. If you change API_URL here, change it in index.html too. */
 /* ============================================================
    SETTINGS — edit these in the code
    ============================================================ */
@@ -785,6 +785,8 @@ function formDone(e){ const f = S.forms[e.id]; return !!(f && f.done) || e.formM
 function applyLoad(d){
   Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterError:d.posterError||'', backend:d.backend||0, formPosterCol:d.formPosterCol||'', posterFolders:d.posterFolders||{}, loaded:true });
   FORMS = S.forms;
+  const fl = document.getElementById('formHdrLink');
+  if(fl){ const u = S.settings.formLink || ''; fl.style.display = /^https?:\/\//i.test(u) ? '' : 'none'; if(u) fl.href = u; }
   if(!S.quarters.find(q=>q.id===S.quarterId)) S.quarterId = pickCurrentQuarter(S.quarters);
 }
 function jumpToTarget(){
@@ -900,6 +902,7 @@ function evCard(e){
     <div class="info poster"><div class="lbl">Poster</div>
       <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
       ${!pd && f.posterFile && f.posterFile.id !== e.formPosterId ? `<div class="sub" style="color:#b45309">The form has a poster, but the site couldn't open the file.</div>` : ''}
+      ${pd && e.posterFrom === 'form' && !e.posterMime ? `<div class="sub" style="color:#b45309">Can't be opened by the site yet, so it won't be in the printable PDF. See the note at the top.</div>` : ''}
       ${pd ? `<div class="sub">${e.posterFrom === 'form' ? 'From the form' + (e.posterBy ? ' ('+esc(e.posterBy)+')' : '') + ' · ' : (e.posterBy ? 'From '+esc(e.posterBy)+' · ' : '')}${esc(e.posterName||'')}</div>` : ''}
       <div class="rowbtns">${pd ? `<button class="btn small" data-act="view">View</button><button class="btn small" data-act="upload">Replace</button><button class="btn small ghost danger" data-act="rmposter">Remove</button>` : `<button class="btn small" data-act="upload">Upload poster</button>`}</div></div>
     <div class="info"><div class="lbl">Program form</div>
@@ -1225,14 +1228,14 @@ function renderSettings(){
   body.innerHTML = `
   <div class="card section"><h2>Connection</h2>
     ${CONFIG.API_URL
-      ? `<p>Connected to the Apps Script link built into this page (ends in <code>…${esc(CONFIG.API_URL.slice(-14))}</code>). To change it, edit <code>API_URL</code> near the top of the code in both index.html and admin.html.</p>`
-      : `<p>The Apps Script web app link that stores everything in your Google Sheet and Drive. Saved in this browser only. To set it for everyone, put it in <code>CONFIG.API_URL</code> near the top of the code in both index.html and admin.html.</p>
+      ? `<p>Connected to the Apps Script link built into this page (ends in <code>…${esc(CONFIG.API_URL.slice(-14))}</code>). To change it, edit <code>API_URL</code> near the top of the code in admin.html and index.html.</p>`
+      : `<p>The Apps Script web app link that stores everything in your Google Sheet and Drive. Saved in this browser only. To set it for everyone, put it in <code>CONFIG.API_URL</code> near the top of the code in admin.html and index.html.</p>
     <div class="field"><label>Apps Script web app URL</label><input type="url" id="sApi" value="${esc(LS.get('ep_api',''))}" placeholder="https://script.google.com/macros/s/…/exec"></div>
     <button class="btn" id="saveApi">Connect</button> ${apiUrl() ? '<span class="muted" style="font-size:13px;margin-left:6px">Connected</span>' : '<span class="muted" style="font-size:13px;margin-left:6px">Demo mode</span>'}`}
   </div>
 
   <div class="card section"><h2>Program form</h2><p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the poster the CF attaches (the form's file upload question) as the event's poster, uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the program date. Change the link any time, for example to test with a different form first.</p>
-    <div class="field"><label>Form link for CFs (put in reminder emails)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
+    <div class="field"><label>Form link for CFs (used in reminder emails, and old upload-page links go here)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
     <div class="field"><label>Responses sheet link</label><input type="url" id="sFormSheet" value="${esc(st.formSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…">
       <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
     <button class="btn" id="checkForm">Check sheet and pick columns</button>
@@ -1249,12 +1252,10 @@ function renderSettings(){
     <div class="row2"><div class="field"><label>Days before the event to remind</label><input type="text" id="sDays" value="${esc(st.reminderDays||'7,3,1')}"><div class="hint">Comma-separated. Needs the daily reminder turned on in Apps Script (run <code>setupDailyReminders</code> once).</div></div>
     <div class="field"><label>Email sender name</label><input type="text" id="sSender" value="${esc(st.senderName||'Finn Hall Events')}"></div></div>
     <div class="field"><label>Replies go to</label><input type="email" id="sReply" value="${esc(st.replyTo||'')}" placeholder="your @scu.edu email"><div class="hint">When a CF hits Reply, it goes here. A real school address also helps keep reminders out of spam.</div></div>
-    <div class="row2"><div class="field"><label>CF upload page link (optional)</label><input type="url" id="sSite" value="${esc(st.siteUrl||'')}" placeholder="https://moyerseli.github.io/event-posters/"><div class="hint">Only used in reminder emails when there's no form link above: then they link to the CF's event on the upload page.</div></div>
-    <div class="field"><label>Email me when a poster comes in</label><input type="email" id="sNotify" value="${esc(st.notifyEmail||'')}" placeholder="optional, e.g. you@scu.edu"></div></div></div>
+    <div class="field"><label>Email me when a poster comes in</label><input type="email" id="sNotify" value="${esc(st.notifyEmail||'')}" placeholder="optional, e.g. you@scu.edu"></div></div>
 
   <div class="card section"><h2>Site</h2>
-    <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div>
-    <div class="field"><label>CF code (upload page, optional)</label><input type="text" id="sCode" value="${esc(st.accessCode||'')}" placeholder="none"><div class="hint">Leave blank so CFs can open the upload page without a code. It's only for the upload page.</div></div></div></div>
+    <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div></div></div>
   <div class="toolbar"><button class="btn primary" id="saveSettings">Save settings</button>
     ${S.timing ? `<span class="muted" style="font-size:12px;margin-left:auto">Last load: ${(S.timing.roundMs/1000).toFixed(1)} s total (Google script ${(S.timing.totalMs/1000).toFixed(1)} s: sheet ${(S.timing.sheetMs/1000).toFixed(1)} s, form ${(S.timing.formMs/1000).toFixed(1)} s)</span>` : ''}</div>`;
   if($('#saveApi')) $('#saveApi').onclick = () => { LS.set('ep_api', $('#sApi').value.trim()); toast('Connecting…'); S.loaded = false; load(); };
@@ -1304,7 +1305,7 @@ function renderSettings(){
   }
   $('#saveSettings').onclick = async e => {
     const settings = { ...readFormSettings(), reminderDays:$('#sDays').value.trim(), senderName:$('#sSender').value.trim(), replyTo:$('#sReply').value.trim(), posterFolderUrl:$('#sFolder').value.trim(),
-      siteUrl:$('#sSite').value.trim(), notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall', accessCode:$('#sCode').value.trim() };
+      notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall' };
     await guarded(e.currentTarget, async () => {
       await api('saveSettings', { settings });
       S.settings = { ...S.settings, ...settings }; toast('Settings saved'); await load();
