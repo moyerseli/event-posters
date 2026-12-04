@@ -813,7 +813,7 @@ function card(e){
     <div class="top">
       <div class="when"><div class="dw">${DOW_LONG[d.getUTCDay()]}</div><div class="d">${MON[d.getUTCMonth()]} ${d.getUTCDate()}</div><div class="w">${e.week ? `“Week ${e.week}”` : ''}</div>${tw ? '<span class="thisweek">This week</span>' : ''}</div>
       <div><span class="etype ${cls}">${esc(t.short)}</span><div class="ename">${esc(eventName(e))}</div>
-        <div class="meta">${kindLine(e) ? esc(kindLine(e)) + ' · ' : ''}${esc(e.time||'')}${t.note ? ' · ' + esc(t.note) : ''}</div>
+        <div class="meta">${[kindLine(e), e.custom ? e.time : '', t.note].filter(Boolean).map(esc).join(' · ')}</div>
         ${where ? `<div class="meta">${esc(where)}</div>` : ''}
         ${withWho.length ? `<div class="meta">With ${esc(withWho.join(', '))}</div>` : ''}
         ${e.notes ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
