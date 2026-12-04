@@ -775,7 +775,7 @@ function posterDone(e){ return !!e.posterId; }
 function formDone(e){ const f = S.forms[e.id]; return !!(f && f.done) || e.formManual === 'yes'; }
 
 function applyLoad(d){
-  Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterFolders:d.posterFolders||{}, loaded:true });
+  Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterError:d.posterError||'', posterFolders:d.posterFolders||{}, loaded:true });
   FORMS = S.forms;
   if(!S.quarters.find(q=>q.id===S.quarterId)) S.quarterId = pickCurrentQuarter(S.quarters);
 }
@@ -825,6 +825,7 @@ function render(){
   $('#app').innerHTML = `
     ${S.demo ? `<div class="banner"><b>Demo mode.</b> Not connected to Google Sheets yet, so changes stay in this browser and no emails are sent. Connect it in <a href="#" data-tab="settings">Settings</a>.</div>` : ''}
     ${S.formError && isAdmin() ? `<div class="banner"><b>Couldn't read the form responses sheet:</b> ${esc(S.formError)} <a href="#" data-tab="settings">Check the link in Settings</a>.</div>` : ''}
+    ${S.posterError && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${esc(S.posterError)}</div>` : ''}
     <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav>
     <div id="tabBody"></div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
@@ -862,7 +863,7 @@ function renderSchedule(){
       <button class="btn primary" id="pdfBtn">⬇ Printable PDF of posters</button>
       ${isAdmin() ? `<button class="btn" id="remindAll">✉ Email reminders for missing items</button><button class="btn" id="addEv">+ Add event</button>` : ''}
       ${(S.posterFolders||{})[q.id] ? `<a class="btn" href="${esc(S.posterFolders[q.id])}" target="_blank" rel="noopener">📁 ${esc(q.name)} posters in Drive</a>` : ''}
-      <span class="muted" style="font-size:13px">CFs upload on the <a href="index.html" target="_blank" rel="noopener">CF upload page</a>. You can also drop a file onto an event here.</span>
+      <span class="muted" style="font-size:13px">Posters come in automatically when CFs attach them in the program form. You can also drop a file onto an event here.</span>
     </div>
     <div id="pdfMsg"></div>
     <div class="events">${filtered.map(evCard).join('') || `<div class="card empty">Nothing here${S.filter==='missing' ? ' — every event has its poster and form in' : ''}.</div>`}</div>
@@ -889,7 +890,7 @@ function evCard(e){
     <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it on the CFs tab')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
     <div class="info poster"><div class="lbl">Poster</div>
       <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
-      ${pd ? `<div class="sub">${e.posterBy ? 'From '+esc(e.posterBy)+' · ' : ''}${esc(e.posterName||'')}</div>` : ''}
+      ${pd ? `<div class="sub">${e.posterFrom === 'form' ? 'From the form' + (e.posterBy ? ' ('+esc(e.posterBy)+')' : '') + ' · ' : (e.posterBy ? 'From '+esc(e.posterBy)+' · ' : '')}${esc(e.posterName||'')}</div>` : ''}
       <div class="rowbtns">${pd ? `<button class="btn small" data-act="view">View</button><button class="btn small" data-act="upload">Replace</button><button class="btn small ghost danger" data-act="rmposter">Remove</button>` : `<button class="btn small" data-act="upload">Upload poster</button>`}</div></div>
     <div class="info"><div class="lbl">Program form</div>
       <div class="status ${fd?'yes':'no'}"><span class="tick ${fd?'yes':'no'}">✓</span>${fd ? (e.formManual==='yes' && !(f.responses||[]).length ? 'Marked received' : 'Submitted') : 'Not yet'}</div>
@@ -1220,7 +1221,7 @@ function renderSettings(){
     <button class="btn" id="saveApi">Connect</button> ${apiUrl() ? '<span class="muted" style="font-size:13px;margin-left:6px">Connected</span>' : '<span class="muted" style="font-size:13px;margin-left:6px">Demo mode</span>'}`}
   </div>
 
-  <div class="card section"><h2>Program form</h2><p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the program date. Change the link any time, for example to test with a different form first.</p>
+  <div class="card section"><h2>Program form</h2><p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the poster the CF attaches (the form's file upload question) as the event's poster, uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the program date. Change the link any time, for example to test with a different form first.</p>
     <div class="field"><label>Form link for CFs (put in reminder emails)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
     <div class="field"><label>Responses sheet link</label><input type="url" id="sFormSheet" value="${esc(st.formSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…">
       <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
@@ -1238,8 +1239,8 @@ function renderSettings(){
     <div class="row2"><div class="field"><label>Days before the event to remind</label><input type="text" id="sDays" value="${esc(st.reminderDays||'7,3,1')}"><div class="hint">Comma-separated. Needs the daily reminder turned on in Apps Script (run <code>setupDailyReminders</code> once).</div></div>
     <div class="field"><label>Email sender name</label><input type="text" id="sSender" value="${esc(st.senderName||'Finn Hall Events')}"></div></div>
     <div class="field"><label>Replies go to</label><input type="email" id="sReply" value="${esc(st.replyTo||'')}" placeholder="your @scu.edu email"><div class="hint">When a CF hits Reply, it goes here. A real school address also helps keep reminders out of spam.</div></div>
-    <div class="row2"><div class="field"><label>CF upload page link (used in emails)</label><input type="url" id="sSite" value="${esc(st.siteUrl||'')}" placeholder="https://moyerseli.github.io/event-posters/"><div class="hint">The main link of the site (not admin.html). Reminder emails link straight to the CF's event on it.</div></div>
-    <div class="field"><label>Email me when a CF uploads a poster</label><input type="email" id="sNotify" value="${esc(st.notifyEmail||'')}" placeholder="optional, e.g. you@scu.edu"></div></div></div>
+    <div class="row2"><div class="field"><label>CF upload page link (optional)</label><input type="url" id="sSite" value="${esc(st.siteUrl||'')}" placeholder="https://moyerseli.github.io/event-posters/"><div class="hint">Only used in reminder emails when there's no form link above: then they link to the CF's event on the upload page.</div></div>
+    <div class="field"><label>Email me when a poster comes in</label><input type="email" id="sNotify" value="${esc(st.notifyEmail||'')}" placeholder="optional, e.g. you@scu.edu"></div></div></div>
 
   <div class="card section"><h2>Site</h2>
     <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div>
@@ -1282,13 +1283,13 @@ function renderSettings(){
     box.innerHTML = S.formError ? `<div class="msg bad">${head}Saved, but the site couldn't read it: ${esc(S.formError)}</div>`
       : `<div class="msg ok">${head}<b>Saved.</b> ${matched.length} event${matched.length===1?' has':'s have'} a program form now${matched.length ? ': ' + matched.slice(0,6).map(e => esc(fmtDate(e.date) + ' ' + eventName(e))).join(', ') + (matched.length > 6 ? '…' : '') : ''}. Changing a column below saves it too.</div>`;
   }
-  if(!body._formWatch) body._formWatch = true, body.addEventListener('change', ev => { if(ev.target.matches('#colDate, #colEmail, #colType, [data-fcol], #supCols input')) saveFormSettings().catch(err => toast(err.message, true)); });
+  if(!body._formWatch) body._formWatch = true, body.addEventListener('change', ev => { if(ev.target.matches('#colDate, #colEmail, #colType, #colPoster, [data-fcol], #supCols input')) saveFormSettings().catch(err => toast(err.message, true)); });
   function readFormSettings(){
     const settings = { formLink:$('#sFormLink').value.trim(), formSheetUrl:$('#sFormSheet').value.trim() };
-    if($('#colEmail')){ settings.formEmailCol = $('#colEmail').value; settings.formDateCol = $('#colDate').value; settings.formTypeCol = $('#colType').value;
+    if($('#colEmail')){ settings.formEmailCol = $('#colEmail').value; settings.formDateCol = $('#colDate').value; settings.formTypeCol = $('#colType').value; settings.formPosterCol = $('#colPoster').value;
       settings.formSupplyCols = JSON.stringify([...body.querySelectorAll('#supCols input')].filter(i=>i.checked).map(i=>i.value));
       const fc = {}; body.querySelectorAll('[data-fcol]').forEach(sel => { fc[sel.dataset.fcol] = sel.value; }); settings.formFieldCols = JSON.stringify(fc); }
-    else if(settings.formSheetUrl !== (S.settings.formSheetUrl||'')){ settings.formEmailCol = ''; settings.formDateCol = ''; settings.formTypeCol = ''; settings.formSupplyCols = ''; settings.formFieldCols = ''; }
+    else if(settings.formSheetUrl !== (S.settings.formSheetUrl||'')){ settings.formEmailCol = ''; settings.formDateCol = ''; settings.formTypeCol = ''; settings.formPosterCol = ''; settings.formSupplyCols = ''; settings.formFieldCols = ''; }
     return settings;
   }
   $('#saveSettings').onclick = async e => {
@@ -1303,7 +1304,8 @@ function renderSettings(){
 function colPickers(st, r){
   if(!r){
     const set = [st.formEmailCol && `email: “${st.formEmailCol}”`, st.formDateCol && `date: “${st.formDateCol}”`, st.formTypeCol && `event: “${st.formTypeCol}”`].filter(Boolean);
-    return st.formSheetUrl ? `<div class="msg info">${set.length ? 'Matching responses by ' + set.map(esc).join(', ') + '.' : 'Columns are picked automatically.'} Click "Check sheet" to change them.</div>` : '';
+    const pst = st.formPosterCol === 'none' ? ' Posters from the form are turned off.' : st.formPosterCol ? ` Posters come from “${esc(st.formPosterCol)}”.` : ' The poster upload question is found automatically.';
+    return st.formSheetUrl ? `<div class="msg info">${set.length ? 'Matching responses by ' + set.map(esc).join(', ') + '.' : 'Columns are picked automatically.'}${pst} Click "Check sheet" to change them.</div>` : '';
   }
   const g = r.guess || {}, cur = (k, d) => (st[k] && r.headers.includes(st[k])) ? st[k] : d;
   const opt = (sel) => `<option value="">(none)</option>` + r.headers.map(h => `<option ${h===sel?'selected':''}>${esc(h)}</option>`).join('');
@@ -1311,14 +1313,17 @@ function colPickers(st, r){
   let fsel; try{ fsel = st.formFieldCols ? JSON.parse(st.formFieldCols) : {}; }catch(e){ fsel = {}; }
   const gf = g.fields || {}, fcur = k => (fsel[k] != null && (fsel[k] === '' || r.headers.includes(fsel[k]))) ? fsel[k] : (gf[k] || '');
   const fieldList = [['title','Program title (event name)'], ...FORM_FIELDS];
-  const used = [cur('formEmailCol', g.email), cur('formDateCol', g.date), cur('formTypeCol', g.type), g.timestamp, ...fieldList.map(([k]) => fcur(k))].filter(Boolean);
+  const posterSel = st.formPosterCol === 'none' ? 'none' : cur('formPosterCol', '');
+  const posterNow = posterSel === 'none' ? '' : (posterSel || g.poster || '');
+  const used = [cur('formEmailCol', g.email), cur('formDateCol', g.date), cur('formTypeCol', g.type), g.timestamp, posterNow, ...fieldList.map(([k]) => fcur(k))].filter(Boolean);
   return `<h3 style="font-size:14px;margin:16px 0 6px">Matching responses to events</h3><div class="row3">
     <div class="field"><label>Program date column</label><select id="colDate">${opt(cur('formDateCol', g.date))}</select><div class="hint">Matches each response to the event on that date (or within 3 days).</div></div>
     <div class="field"><label>Email column (optional)</label><select id="colEmail">${opt(cur('formEmailCol', g.email))}</select><div class="hint">Helps when two events are close together.</div></div>
     <div class="field"><label>Which event column (optional)</label><select id="colType">${opt(cur('formTypeCol', g.type))}</select><div class="hint">Text with "dessert" or "wellness". The title works too.</div></div></div>
+    <div class="row3"><div class="field"><label>Poster upload question</label><select id="colPoster"><option value="">(automatic${g.poster ? ': ' + esc(g.poster) : ''})</option><option value="none" ${posterSel==='none'?'selected':''}>(none: don't take posters from the form)</option>${r.headers.map(h => `<option ${h===posterSel?'selected':''}>${esc(h)}</option>`).join('')}</select><div class="hint">The form's file upload question. The file a CF attaches becomes the event's poster.</div></div></div>
     <h3 style="font-size:14px;margin:6px 0 6px">What to show on each event</h3><div class="row3">
     ${fieldList.map(([k,label]) => `<div class="field"><label>${esc(label)}</label><select data-fcol="${k}">${opt(fcur(k))}</select></div>`).join('')}</div>
-    <div class="field"><label>Other answers to show</label><div class="checks" id="supCols">${r.headers.filter(h => h !== g.timestamp).map(h =>
+    <div class="field"><label>Other answers to show</label><div class="checks" id="supCols">${r.headers.filter(h => h !== g.timestamp && h !== posterNow).map(h =>
       `<label><input type="checkbox" value="${esc(h)}" ${(supSel ? supSel.includes(h) : !used.includes(h)) ? 'checked' : ''}>${esc(h)}</label>`).join('') || '<span class="muted">None</span>'}</div></div>
     `;
 }
