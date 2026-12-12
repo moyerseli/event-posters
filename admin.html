@@ -217,6 +217,21 @@ function addDays(s,n){ const d = toD(s); d.setUTCDate(d.getUTCDate()+n); return 
 function dow(s){ return toD(s).getUTCDay(); }
 function daysBetween(a,b){ return Math.round((toD(b)-toD(a))/86400000); }
 function mondayOf(s){ return addDays(s, -((dow(s)+6)%7)); }
+// The list of choices to paste into the form's "which event" question for the quarter shown on the Schedule tab.
+function formChoices(){
+  const names = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday' };
+  return S.events.filter(e => e.quarterId === S.quarterId && names[e.type] && e.date)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(e => `${names[e.type]}${e.week ? ' Week ' + e.week : ''} (${fmtDate(e.date)})`);
+}
+function formChoicesBox(){
+  const q = S.quarters.find(x => x.id === S.quarterId), list = formChoices();
+  if(!q || !list.length) return '';
+  return `<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Choices for the form's event question (${esc(q.name)})</summary>
+    <p class="hint" style="margin:8px 0">Paste these into the form's multiple-choice or dropdown question (Google Forms adds one choice per line when you paste). Each choice's date tells the site which event it is. To get another quarter's list, pick that quarter on the Schedule tab.</p>
+    <textarea id="choiceList" readonly rows="${Math.min(list.length, 12)}" style="width:100%;font:13px/1.5 ui-monospace,Menlo,monospace">${esc(list.join('\n'))}</textarea>
+    <button class="btn" type="button" id="copyChoices" style="margin-top:6px">Copy the list</button></details>`;
+}
 function fmtDate(s){ const d = toD(s); return `${DOW[d.getUTCDay()]}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; }
 function fmtDateLong(s){ const d = toD(s); return `${DOW_LONG[d.getUTCDay()]}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; }
 function todayStr(){ const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`; }
@@ -1234,12 +1249,13 @@ function renderSettings(){
     <button class="btn" id="saveApi">Connect</button> ${apiUrl() ? '<span class="muted" style="font-size:13px;margin-left:6px">Connected</span>' : '<span class="muted" style="font-size:13px;margin-left:6px">Demo mode</span>'}`}
   </div>
 
-  <div class="card section"><h2>Program form</h2><p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the poster the CF attaches (the form's file upload question) as the event's poster, uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the program date. Change the link any time, for example to test with a different form first.</p>
+  <div class="card section"><h2>Program form</h2><p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the poster the CF attaches (the form's file upload question) as the event's poster, uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the event the CF picks from the form's list (like "Wellness Wednesday Week 2 (Wed, Jan 13)"), or else by the program date. Change the link any time, for example to test with a different form first.</p>
     <div class="field"><label>Form link for CFs (used in reminder emails, and old upload-page links go here)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
     <div class="field"><label>Responses sheet link</label><input type="url" id="sFormSheet" value="${esc(st.formSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…">
       <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
     <button class="btn" id="checkForm">Check sheet and pick columns</button>
-    <div id="formSaved"></div><div id="formCols">${colPickers(st, null)}</div></div>
+    <div id="formSaved"></div><div id="formCols">${colPickers(st, null)}</div>
+    ${formChoicesBox()}</div>
 
   <div class="card section"><h2>Poster storage</h2><p>Every uploaded poster is saved in Google Drive, in a folder for its quarter (like "Winter 2027") inside one main posters folder. The quarter folders are made automatically.</p>
     <div class="field"><label>Main posters folder (Google Drive link)</label><input type="url" id="sFolder" value="${esc(st.posterFolderUrl||'')}" placeholder="Leave blank to use the &quot;Event Posters&quot; folder the site made in your Drive">
@@ -1269,6 +1285,10 @@ function renderSettings(){
       btn.disabled = false; btn.textContent = 'Sort posters into quarter folders';
       const d = await api('load'); S.posterFolders = d.posterFolders || {}; S.settings = d.settings || S.settings;
     });
+  };
+  if($('#copyChoices')) $('#copyChoices').onclick = async () => {
+    const t = $('#choiceList'); t.select();
+    try{ await navigator.clipboard.writeText(t.value); toast('Copied the list'); }catch(err){ document.execCommand('copy'); toast('Copied the list'); }
   };
   $('#checkForm').onclick = async e => {
     const btn = e.currentTarget, url = $('#sFormSheet').value.trim(); if(!url) return toast('Paste the responses sheet link first', true);
@@ -1330,7 +1350,7 @@ function colPickers(st, r){
   return `<h3 style="font-size:14px;margin:16px 0 6px">Matching responses to events</h3><div class="row3">
     <div class="field"><label>Program date column</label><select id="colDate">${opt(cur('formDateCol', g.date))}</select><div class="hint">Matches each response to the event on that date (or within 3 days).</div></div>
     <div class="field"><label>Email column (optional)</label><select id="colEmail">${opt(cur('formEmailCol', g.email))}</select><div class="hint">Helps when two events are close together.</div></div>
-    <div class="field"><label>Which event column (optional)</label><select id="colType">${opt(cur('formTypeCol', g.type))}</select><div class="hint">Text with "dessert" or "wellness". The title works too.</div></div></div>
+    <div class="field"><label>Which event column (optional)</label><select id="colType">${opt(cur('formTypeCol', g.type))}</select><div class="hint">The question where CFs pick their event, like "Monday Night Dessert Week 1 (Mon, Jan 4)": the date in the choice decides the event. Found by itself. Plain "dessert"/"wellness" answers work too.</div></div></div>
     <div class="row3"><div class="field"><label>Poster upload question</label><select id="colPoster"><option value="">(automatic${g.poster ? ': ' + esc(g.poster) : ''})</option><option value="none" ${posterSel==='none'?'selected':''}>(none: don't take posters from the form)</option>${r.headers.map(h => `<option ${h===posterSel?'selected':''}>${esc(h)}</option>`).join('')}</select><div class="hint">The form's file upload question. The file a CF attaches becomes the event's poster.</div></div></div>
     <h3 style="font-size:14px;margin:6px 0 6px">What to show on each event</h3><div class="row3">
     ${fieldList.map(([k,label]) => `<div class="field"><label>${esc(label)}</label><select data-fcol="${k}">${opt(fcur(k))}</select></div>`).join('')}</div>
