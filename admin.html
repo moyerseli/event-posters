@@ -59,6 +59,21 @@
   .etype.mnd{background:var(--mnd-bg);color:var(--mnd)}
   .etype.ww{background:var(--ww-bg);color:var(--ww)}
   .etype.other{background:var(--other-bg);color:var(--other)}
+  .etype.wing{background:#ede4f7;color:#5b2d8e}
+  .groupbadge{display:inline-block;font-size:12px;font-weight:700;color:#5b2d8e;background:#f4eefb;border:1px solid #dccdf0;border-radius:99px;padding:1px 8px;margin-top:4px}
+  /* wing social checklist beside the schedule */
+  body.wide .wrap{max-width:1520px}
+  .schedgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+  .wingpanel{position:sticky;top:12px;padding:14px 16px}
+  .wingpanel h3{margin:0 0 2px;font-size:16px}
+  .wingpanel .sub{margin:0 0 10px}
+  .wingrow{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);font-size:14px;cursor:default}
+  .wingrow.linked{cursor:pointer}
+  .wingrow.linked:hover .wn{text-decoration:underline}
+  .wingrow .tick{width:20px;height:20px;font-size:12px;margin-top:1px}
+  .wingrow .wn{font-weight:600}
+  .wingrow .ws{font-size:12.5px;color:var(--muted)}
+  @media (max-width:1299px){ .schedgrid{grid-template-columns:1fr} .wingpanel{position:static;order:-1} .winglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:16px} }
   .ename{font-weight:700;margin:4px 0 2px}
   .emeta{font-size:13px;color:var(--muted)}
   .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;margin-bottom:5px}
@@ -199,7 +214,7 @@ const CONFIG = {
     mnd: { name: 'Monday Night Dessert', short: 'MND', day: 1, time: '7:30 PM', defaultWeeks: 'odd', maxWeek: 9,
            onHoliday: 'next-day', note: 'Budget: $130 per event (includes taxes and fees)' },
     ww:  { name: 'Wellness Wednesday',  short: 'WW',  day: 3, time: '7:30 PM', defaultWeeks: 'all',
-           onHoliday: 'skip', note: '' }
+           onHoliday: 'skip', note: 'Budget: $80 per event' }
   },
 
   // Quarter presets from SCU's 2026-2027 undergraduate academic calendar (rev. 10/29/26).
@@ -243,7 +258,8 @@ function formChoices(){
   const names = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday' };
   return S.events.filter(e => e.quarterId === S.quarterId && names[e.type] && e.date)
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map(e => `${names[e.type]}${e.week ? ' Week ' + e.week : ''} (${fmtDate(e.date)})`);
+    .map(e => `${names[e.type]}${e.week ? ' Week ' + e.week : ''} (${fmtDate(e.date)})`)
+    .concat(['Wing Social (pick your date in the program date question)']);
 }
 function formChoicesBox(){
   const q = S.quarters.find(x => x.id === S.quarterId), list = formChoices();
@@ -548,7 +564,16 @@ async function demoApi(action, p){
 }
 function posterFields(e){ if(!e) return {}; const { posterId, posterName, posterMime, posterAt, posterBy, lastReminder, posterShared } = e; return { posterId, posterName, posterMime, posterAt, posterBy, lastReminder, posterShared }; }
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function typeInfo(e){ return CONFIG.EVENT_TYPES[e.type] || { name: e.title || 'Event', short:'Event', note:'' }; }
+// Wing socials aren't on the weekly schedule: each CF (or a group pooling money) picks a date in the program form.
+const WING = { name:'Wing Social', short:'Wing', time:'', budget:50 };   // budget per CF; Settings can change it
+function wingBudget(){ const v = Number(String(S.settings.wingBudget||'').replace(/[^0-9.]/g, '')); return v > 0 ? v : WING.budget; }
+function wingNote(e){
+  const per = wingBudget(), n = Math.max(1, (e.cfs||[]).length);
+  if(!per) return 'Budget not set yet';
+  return n > 1 ? `Budget: $${per} per CF × ${n} = $${per*n} together` : `Budget: $${per}`;
+}
+function typeInfo(e){ if(e && e.type === 'wing') return { ...WING, note: wingNote(e) }; return CONFIG.EVENT_TYPES[e.type] || { name: e.title || 'Event', short:'Event', note:'' }; }
+function typeClass(e){ return e.type === 'wing' ? 'wing' : CONFIG.EVENT_TYPES[e.type] ? e.type : 'other'; }
 // Program form answers by event id (each page sets this after loading).
 let FORMS = {};
 const FORM_FIELDS = [['time','Time'], ['location','Location'], ['description','Description'], ['goals','Learning outcomes / goals'], ['shopping','Estimated cost + shopping list'], ['collaborators','Collaborators']];
@@ -556,7 +581,7 @@ function formFields(e){ const f = FORMS[e.id]; return (f && f.responses && f.res
 // Name shown for an event: the name typed in Edit, else the program title from the form, else the kind of event.
 function eventName(e){ return e.title || formFields(e).title || typeInfo(e).name; }
 // The kind of event (e.g. Monday Night Dessert) when the event also has its own name (e.g. Mud Cup Social).
-function kindLine(e){ return (e.title || formFields(e).title) && CONFIG.EVENT_TYPES[e.type] ? CONFIG.EVENT_TYPES[e.type].name : ''; }
+function kindLine(e){ return (e.title || formFields(e).title) && (CONFIG.EVENT_TYPES[e.type] || e.type === 'wing') ? typeInfo(e).name : ''; }
 // Everything the program form says about an event, for the details dropdown.
 function formDetailsHtml(e, showWho){
   const f = FORMS[e.id] || {};
@@ -832,6 +857,7 @@ function formDone(e){ const f = S.forms[e.id]; return !!(f && f.done) || e.formM
 
 function applyLoad(d){
   Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterError:d.posterError||'', backend:d.backend||0, formPosterCol:d.formPosterCol||'', posterFolders:d.posterFolders||{}, shopping:d.shopping||{ picks:{}, prices:{} }, loaded:true });
+  S.events.forEach(e => { if(e.type === 'wing' && !e.week){ const q = S.quarters.find(x => x.id === e.quarterId); const w = q && isDate(e.date) ? weekOf(q, e.date) : 0; e.week = w > 0 ? w : 0; } });
   FORMS = S.forms;
   const fl = document.getElementById('formHdrLink');
   if(fl){ const u = S.settings.formLink || ''; fl.style.display = /^https?:\/\//i.test(u) ? '' : 'none'; if(u) fl.href = u; }
@@ -888,6 +914,7 @@ function render(){
     <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav>
     <div id="tabBody"></div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
+  document.body.classList.toggle('wide', S.tab === 'schedule');
   ({ schedule: renderSchedule, shopping: renderShopping, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
 }
 
@@ -937,7 +964,7 @@ function searchLinks(it){
   const q = encodeURIComponent(it.name);
   return `<a href="https://www.walmart.com/search?q=${q}&sort=price_low" target="_blank" rel="noopener">Walmart</a> · <a href="https://www.amazon.com/s?k=${q}&s=price-asc-rank" target="_blank" rel="noopener">Amazon</a>`;
 }
-function eventBudget(e){ const m = (typeInfo(e).note||'').match(/\$(\d+(?:\.\d+)?)/); return m ? Number(m[1]) : 0; }
+function eventBudget(e){ if(e.type === 'wing') return wingBudget() * Math.max(1, e.cfs.length); const m = (typeInfo(e).note||'').match(/\$(\d+(?:\.\d+)?)/); return m ? Number(m[1]) : 0; }
 
 function renderShopping(){
   const body = $('#tabBody');
@@ -981,7 +1008,7 @@ function renderShopping(){
     const budget = eventBudget(e);
     const names = e.cfs && e.cfs.length ? ' · ' + e.cfs.map(esc).join(', ') : '';
     return `<div class="card shopev" id="shop-${esc(e.id)}"><div class="shophead">
-        <span class="etype ${CONFIG.EVENT_TYPES[e.type] ? e.type : 'other'}">${esc(typeInfo(e).short)}</span>
+        <span class="etype ${typeClass(e)}">${esc(typeInfo(e).short)}</span>
         <b>${esc(fmtDate(e.date))}</b><span class="muted" style="font-size:13px">Week ${e.week || '–'}</span>
         <span>${esc(eventName(e))}</span><span class="muted" style="font-size:13px">${names}</span>
         <span class="tot ${budget && tot > budget ? 'over' : ''}">${money(tot)}${budget ? ` <span class="muted" style="font-weight:500;font-size:13px">of ${money(budget)} budget</span>` : ''}</span></div>
@@ -1127,6 +1154,25 @@ async function findPrices(queries, force){
 }
 
 /* ---------------- Schedule tab ---------------- */
+// The checklist beside the schedule: has each CF planned (sent the form for) or held a wing social this quarter?
+function wingPanel(all){
+  const wings = all.filter(e => e.type === 'wing'), today = todayStr();
+  const names = [...new Set([...S.cfs.map(c => c.name), ...wings.flatMap(w => w.cfs)])];
+  if(!names.length) return '';
+  const rows = names.map(n => {
+    const w = wings.filter(e => e.cfs.includes(n)).sort((a, b) => b.date.localeCompare(a.date))[0];
+    if(!w) return { n, ok:false, text:'Not yet' };
+    const sent = formDone(w), held = w.date < today, with_ = w.cfs.filter(x => x !== n);
+    const state = held ? (sent ? 'Done' : 'Held, no form') : sent ? 'Form in' : 'Planned, no form yet';
+    return { n, ok: sent || held, id: w.id, text: `${state} · ${fmtDate(w.date)}${with_.length ? ' · with ' + with_.join(', ') : ''}` };
+  });
+  const done = rows.filter(r => r.ok).length;
+  rows.sort((a, b) => (a.ok - b.ok) || a.n.localeCompare(b.n));
+  return `<aside class="card wingpanel" aria-label="Wing social checklist"><h3>Wing socials</h3>
+    <div class="sub">${done} of ${rows.length} CFs have sent the form or held one${wingBudget() ? ` · $${wingBudget()} per CF` : ' · budget not set yet'}</div>
+    <div class="winglist">${rows.map(r => `<div class="wingrow ${r.id ? 'linked' : ''}" ${r.id ? `data-wing="${esc(r.id)}" title="Show this wing social"` : ''}><span class="tick ${r.ok ? 'yes' : 'no'}">✓</span><div><div class="wn">${esc(r.n)}</div><div class="ws">${esc(r.text)}</div></div></div>`).join('')}</div>
+    <div class="sub" style="margin-top:8px">CFs pick “Wing Social” and their own date in the program form. Naming other CFs as collaborators pools their money into one group wing social.</div></aside>`;
+}
 function quarterEvents(){ return S.events.filter(e => e.quarterId === S.quarterId).sort(byDate); }
 function renderSchedule(){
   const body = $('#tabBody');
@@ -1150,6 +1196,7 @@ function renderSchedule(){
     <div class="toolbar">
       <button class="chip ${S.filter==='all'?'on':''}" data-f="all">All (${all.length})</button>
       ${types.map(([k,t]) => `<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${esc(t.name)} (${all.filter(e=>e.type===k).length})</button>`).join('')}
+      <button class="chip ${S.filter==='wing'?'on':''}" data-f="wing">Wing socials (${all.filter(e=>e.type==='wing').length})</button>
       <button class="chip ${S.filter==='missing'?'on':''}" data-f="missing">Missing something (${all.filter(e=>!(posterDone(e)&&formDone(e))).length})</button>
       <div class="progress"><span>Posters <b class="count">${pc}/${all.length}</b></span><span>Forms <b class="count">${fc}/${all.length}</b></span></div>
     </div>
@@ -1160,9 +1207,15 @@ function renderSchedule(){
       <span class="muted" style="font-size:13px">Posters come in automatically when CFs attach them in the program form. You can also drop a file onto an event here.</span>
     </div>
     <div id="pdfMsg"></div>
-    <div class="events">${filtered.map(evCard).join('') || `<div class="card empty">Nothing here${S.filter==='missing' ? ' — every event has its poster and form in' : ''}.</div>`}</div>
-    ${skipped.length || breakLines.length ? `<div class="skipped" style="margin-top:10px">${[...breakLines, ...skipped.map(s => `No ${esc(CONFIG.EVENT_TYPES[s.type].name)} in week ${s.week} (${fmtDate(s.date)}: ${esc(s.why)})`)].join('<br>')}</div>` : ''}`;
+    <div class="schedgrid"><div>
+    <div class="events">${filtered.map(evCard).join('') || `<div class="card empty">${S.filter==='wing' ? 'No wing socials yet. They show up here when CFs pick “Wing Social” in the program form.' : `Nothing here${S.filter==='missing' ? ' — every event has its poster and form in' : ''}.`}</div>`}</div>
+    ${skipped.length || breakLines.length ? `<div class="skipped" style="margin-top:10px">${[...breakLines, ...skipped.map(s => `No ${esc(CONFIG.EVENT_TYPES[s.type].name)} in week ${s.week} (${fmtDate(s.date)}: ${esc(s.why)})`)].join('<br>')}</div>` : ''}
+    </div>${wingPanel(all)}</div>`;
   body.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.filter = b.dataset.f; renderSchedule(); });
+  body.querySelectorAll('[data-wing]').forEach(r => r.onclick = () => {
+    if(S.filter !== 'all' && S.filter !== 'wing'){ S.filter = 'all'; renderSchedule(); }
+    const el = document.getElementById('ev-' + r.dataset.wing); if(el){ el.scrollIntoView({ block:'center', behavior:'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2500); }
+  });
   $('#pdfBtn').onclick = () => makePdf(all);
   if(isAdmin()){ $('#remindAll').onclick = () => remindMissing(all); $('#addEv').onclick = () => openEvent(null); }
   body.querySelectorAll('.ev').forEach(card => wireCard(card));
@@ -1174,13 +1227,13 @@ function renderSchedule(){
 }
 function evCard(e){
   const t = typeInfo(e), f = S.forms[e.id] || {}, pd = posterDone(e), fd = formDone(e);
-  const typeCls = CONFIG.EVENT_TYPES[e.type] ? e.type : 'other';
+  const typeCls = typeClass(e);
   const details = formDetailsHtml(e, true), where = formWhere(e);
   const q = S.quarters.find(x => x.id === e.quarterId), tw = isThisWeek(q, e);
   return `<div class="card ev ${tw ? 'now' : ''} ${e.date < todayStr() ? 'past' : ''}" id="ev-${esc(e.id)}" data-id="${esc(e.id)}">
     <div class="date"><div class="d">${fmtDate(e.date)}</div><div class="w">${e.week ? `“Week ${e.week}”` : ''}</div>${tw ? '<span class="thisweek">This week</span>' : ''}</div>
-    <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span><div class="ename">${esc(eventName(e))}</div>
-      <div class="emeta">${[kindLine(e), e.custom ? e.time : '', t.note].filter(Boolean).map(esc).join(' · ')}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
+    <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span>${e.type === 'wing' && e.cfs.length > 1 ? ` <span class="groupbadge">Group · ${e.cfs.length} CFs pooling</span>` : ''}<div class="ename">${esc(eventName(e))}</div>
+      <div class="emeta">${[kindLine(e), e.custom ? e.time : '', t.note].filter(Boolean).map(esc).join(' · ')}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes && !(e.type === 'wing' && e.notes === 'Group wing social') ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
     <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it on the CFs tab')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
     <div class="info poster"><div class="lbl">Poster</div>
       <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
@@ -1329,7 +1382,7 @@ function openEvent(e){
   const roster = [...new Set([...S.cfs.map(c=>c.name), ...e.cfs])];
   const m = openModal({ title: isNew ? 'Add event' : `Edit ${eventName(e)}`, ok: isNew ? 'Add event' : 'Save',
     body:`<div class="row2">
-      <div class="field"><label>Event</label><select id="evType">${Object.entries(CONFIG.EVENT_TYPES).map(([k,t]) => `<option value="${k}" ${e.type===k?'selected':''}>${esc(t.name)}</option>`).join('')}<option value="other" ${!CONFIG.EVENT_TYPES[e.type]?'selected':''}>Other…</option></select></div>
+      <div class="field"><label>Event</label><select id="evType">${Object.entries(CONFIG.EVENT_TYPES).map(([k,t]) => `<option value="${k}" ${e.type===k?'selected':''}>${esc(t.name)}</option>`).join('')}<option value="wing" ${e.type==='wing'?'selected':''}>Wing Social</option><option value="other" ${!CONFIG.EVENT_TYPES[e.type] && e.type!=='wing'?'selected':''}>Other…</option></select></div>
       <div class="field"><label id="titleLbl">Event name</label><input type="text" id="evTitle" value="${esc(e.title||'')}" placeholder="e.g. Mud Cup Social"><div class="hint" id="titleHint"></div></div></div>
       <div class="row3"><div class="field"><label>Date</label><input type="date" id="evDate" value="${esc(e.date)}"></div>
       <div class="field"><label>Time</label><input type="text" id="evTime" value="${esc(e.time||'')}"></div>
@@ -1345,7 +1398,7 @@ function openEvent(e){
       const wk = q ? weekOf(q, date) : 0;
       const changedWhen = isNew || date !== e.date || $('#evTime', bg).value.trim() !== e.time || type !== e.type;
       const ne = { ...e, type, title: $('#evTitle', bg).value.trim(), date, time:$('#evTime', bg).value.trim(), week: wk > 0 ? wk : 0,
-        cfs:[...bg.querySelectorAll('#evCfs input:checked')].map(i=>i.value), notes:$('#evNotes', bg).value.trim(), custom: e.custom || changedWhen };
+        cfs:[...bg.querySelectorAll('#evCfs input:checked')].map(i=>i.value), notes:$('#evNotes', bg).value.trim(), custom: e.custom || changedWhen || type === 'wing' };
       if(isNew) ne.id = `${S.quarterId}-x${Date.now().toString(36)}`;
       await api('saveEvent', { event:ne });
       S.events = S.events.filter(x=>x.id!==ne.id).concat([ne]); renderSchedule(); toast(isNew ? 'Event added' : 'Saved');
@@ -1354,7 +1407,7 @@ function openEvent(e){
   const showWeek = () => { const d = $('#evDate', m).value; const w = q && isDate(d) ? weekOf(q, d) : 0;
     $('#evWeek', m).textContent = w > 0 ? `“Week ${w}”` + (w > quarterWeeks(q) ? ' (after classes end)' : '') : !isDate(d) ? '—' : d < mondayOf(q.start) ? 'Before Week 1' : 'Holiday week (not numbered)'; };
   $('#evDate', m).addEventListener('input', showWeek); showWeek();
-  const syncTitle = () => { const t = CONFIG.EVENT_TYPES[$('#evType', m).value];
+  const syncTitle = () => { const t = $('#evType', m).value === 'wing' ? WING : CONFIG.EVENT_TYPES[$('#evType', m).value];
     $('#titleLbl', m).textContent = t ? 'Event name (optional)' : 'Event name';
     $('#titleHint', m).textContent = t ? `Shown with "${t.name}" under it. Leave blank to just say ${t.name}.` : 'Needed for "Other" events.'; };
   $('#evType', m).onchange = () => { syncTitle(); const t = CONFIG.EVENT_TYPES[$('#evType', m).value]; if(t && isNew) $('#evTime', m).value = t.time; };
@@ -1545,7 +1598,8 @@ function renderSettings(){
       <div class="hint">Find your store at <a href="https://www.walmart.com/store-finder" target="_blank" rel="noopener">walmart.com/store-finder</a>, open its page, and paste the link (or just the store number). Walmart prices are then that store's prices, and the printed list shows each item's aisle there. Each Walmart item's aisle uses 1 search the first time.</div></div></div>
 
   <div class="card section"><h2>Site</h2>
-    <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div></div></div>
+    <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div>
+      <div class="field"><label>Wing social budget per CF ($)</label><input type="text" id="sWing" value="${esc(st.wingBudget||'')}" placeholder="50"><div class="hint">$50 unless you change it. CFs who pool their money get this times the number of CFs in the group.</div></div></div></div>
   <div class="toolbar"><button class="btn primary" id="saveSettings">Save settings</button>
     ${S.timing ? `<span class="muted" style="font-size:12px;margin-left:auto">Last load: ${(S.timing.roundMs/1000).toFixed(1)} s total (Google script ${(S.timing.totalMs/1000).toFixed(1)} s: sheet ${(S.timing.sheetMs/1000).toFixed(1)} s, form ${(S.timing.formMs/1000).toFixed(1)} s)</span>` : ''}</div>`;
   if($('#saveApi')) $('#saveApi').onclick = () => { LS.set('ep_api', $('#sApi').value.trim()); toast('Connecting…'); S.loaded = false; load(); };
@@ -1601,7 +1655,7 @@ function renderSettings(){
     await guarded(ev.currentTarget, async () => { await api('saveSettings', { settings: { serpApiKey: '-' } }); S.settings.serpKeyEnd = ''; S.priceQuota = null; toast('Key removed'); renderSettings(); }); };
   $('#saveSettings').onclick = async e => {
     const settings = { ...readFormSettings(), reminderDays:$('#sDays').value.trim(), senderName:$('#sSender').value.trim(), replyTo:$('#sReply').value.trim(), posterFolderUrl:$('#sFolder').value.trim(),
-      notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall' };
+      notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall', wingBudget:$('#sWing').value.replace(/[^0-9.]/g, '') };
     const serpKey = $('#sSerpKey').value.trim();
     settings.walmartStore = $('#sWalmart').value.trim();
     if(settings.walmartStore && !walmartStoreNum(settings.walmartStore)) { toast('That Walmart store link doesn\'t have a store number in it. Open your store\'s page on walmart.com and copy that link.', true); return; }
