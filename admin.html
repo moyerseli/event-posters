@@ -1169,6 +1169,7 @@ function wingPanel(all){
   const done = rows.filter(r => r.ok).length;
   rows.sort((a, b) => (a.ok - b.ok) || a.n.localeCompare(b.n));
   return `<aside class="card wingpanel" aria-label="Wing social checklist"><h3>Wing socials</h3>
+    ${!S.demo && (S.backend||0) < 5 ? '<div class="msg bad" style="margin:0 0 8px">The Apps Script is running older code, so wing socials from the form don\'t show yet. Paste in the newest Code.gs, Save, then Deploy → Manage deployments → ✏️ → New version.</div>' : ''}
     <div class="sub">${done} of ${rows.length} CFs have sent the form or held one${wingBudget() ? ` · $${wingBudget()} per CF` : ' · budget not set yet'}</div>
     <div class="winglist">${rows.map(r => `<div class="wingrow ${r.id ? 'linked' : ''}" ${r.id ? `data-wing="${esc(r.id)}" title="Show this wing social"` : ''}><span class="tick ${r.ok ? 'yes' : 'no'}">✓</span><div><div class="wn">${esc(r.n)}</div><div class="ws">${esc(r.text)}</div></div></div>`).join('')}</div>
     <div class="sub" style="margin-top:8px">CFs pick “Wing Social” and their own date in the program form. Naming other CFs as collaborators pools their money into one group wing social.</div></aside>`;
