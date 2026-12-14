@@ -32,6 +32,9 @@
   nav.tabs button{background:none;border:0;border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer;color:var(--muted);font-weight:600;font-size:15px}
   nav.tabs button:hover{background:#fff;color:var(--ink)}
   nav.tabs button.on{background:#fff;color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
+  .subtabs{display:inline-flex;gap:2px;background:#ebe7de;border-radius:10px;padding:3px;margin-bottom:14px}
+  .subtabs button{border:0;background:none;border-radius:8px;padding:7px 16px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
+  .subtabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
   @media (max-width:900px){
     .layout{display:block;margin-top:0}
     nav.tabs{position:static;flex-direction:row;margin:16px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
@@ -195,7 +198,7 @@
     .row2,.row3{grid-template-columns:1fr}
     .hol{grid-template-columns:1fr 1fr}
   }
-  @media print{ header.top,nav.tabs,.toolbar,.acts,.rowbtns,.banner{display:none!important} .ev{break-inside:avoid;box-shadow:none} }
+  @media print{ header.top,nav.tabs,.subtabs,.toolbar,.acts,.rowbtns,.banner{display:none!important} .ev{break-inside:avoid;box-shadow:none} }
 </style>
 </head>
 <body>
@@ -913,16 +916,20 @@ function render(){
   $('#quarterSel').innerHTML = qs.length ? qs.map(q => `<option value="${esc(q.id)}" ${q.id===S.quarterId?'selected':''}>${esc(q.name)}</option>`).join('') : '<option>No quarters yet</option>';
   $('#quarterSel').onchange = e => { S.quarterId = e.target.value; LS.set('ep_quarter', S.quarterId); render(); };
   $('#quarterSel').style.display = '';
-  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['shopping','Shopping']] : []), ['cfs','CFs'], ...(isAdmin() ? [['quarters','Quarters'], ['settings','Settings']] : [])];
-  if(!tabs.find(t=>t[0]===S.tab)) S.tab = 'schedule';
+  // CFs and Quarters live inside Settings: the side menu shows Settings, and Settings has its own row of sub-tabs.
+  const subs = [['settings','Site'], ['cfs','CFs'], ['quarters','Quarters']];
+  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['shopping','Shopping'], ['settings','Settings']] : [])];
+  const inSettings = subs.some(t => t[0] === S.tab);
+  if(!tabs.find(t=>t[0]===S.tab) && !(inSettings && isAdmin())) S.tab = 'schedule';
+  const menuOn = k => k === S.tab || (k === 'settings' && inSettings);
   $('#app').innerHTML = `
     ${S.demo ? `<div class="banner"><b>Demo mode.</b> Not connected to Google Sheets yet, so changes stay in this browser and no emails are sent. Connect it in <a href="#" data-tab="settings">Settings</a>.</div>` : ''}
     ${S.formError && isAdmin() ? `<div class="banner"><b>Couldn't read the form responses sheet:</b> ${esc(S.formError)} <a href="#" data-tab="settings">Check the link in Settings</a>.</div>` : ''}
     ${S.posterError && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${esc(S.posterError)}</div>` : ''}
     ${posterSetupNote() && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${posterSetupNote()}</div>` : ''}
     <div class="layout">
-      <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav>
-      <div id="tabBody"></div>
+      <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${menuOn(k)?'on':''}">${l}</button>`).join('')}</nav>
+      <div>${inSettings ? `<div class="subtabs">${subs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>` : ''}<div id="tabBody"></div></div>
     </div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
   document.body.classList.toggle('wide', S.tab === 'schedule');
@@ -1241,7 +1248,7 @@ function evCard(e){
     <div class="date"><div class="d">${fmtDate(e.date)}</div><div class="w">${e.week ? `“Week ${e.week}”` : ''}</div>${tw ? '<span class="thisweek">This week</span>' : ''}</div>
     <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span>${e.type === 'wing' && e.cfs.length > 1 ? ` <span class="groupbadge">Group · ${e.cfs.length} CFs pooling</span>` : ''}<div class="ename">${esc(eventName(e))}</div>
       <div class="emeta">${[kindLine(e), e.custom ? e.time : '', t.note].filter(Boolean).map(esc).join(' · ')}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes && !(e.type === 'wing' && e.notes === 'Group wing social') ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
-    <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it on the CFs tab')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
+    <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it in Settings → CFs')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
     <div class="info poster"><div class="lbl">Poster</div>
       <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
       ${!pd && f.posterFile && f.posterFile.id !== e.formPosterId ? `<div class="sub" style="color:#b45309">The form has a poster, but the site couldn't open the file.</div>` : ''}
@@ -1359,7 +1366,7 @@ async function remind(ids){
     const r = await api('remind', { ids });
     const names = r.sent.map(x => { const e = S.events.find(y=>y.id===x.id); return e ? `${fmtDate(e.date)}` : x.id; });
     if(r.demo) toast(`Demo mode: would email ${r.sent.length} event${r.sent.length===1?'':'s'}${r.skipped.length ? `, ${r.skipped.length} skipped (no CF emails)` : ''}`);
-    else toast(r.sent.length ? `Reminders sent for ${names.join(', ')}${r.skipped.length ? ` · ${r.skipped.length} skipped (no CF emails)` : ''}` : 'No emails sent: add CF emails on the CFs tab', !r.sent.length);
+    else toast(r.sent.length ? `Reminders sent for ${names.join(', ')}${r.skipped.length ? ` · ${r.skipped.length} skipped (no CF emails)` : ''}` : 'No emails sent: add CF emails in Settings → CFs', !r.sent.length);
     const today = todayStr(); r.sent.forEach(x => { const e = S.events.find(y=>y.id===x.id); if(e && !r.demo) e.lastReminder = today; });
     renderSchedule();
   }catch(err){ toast(err.message, true); }
@@ -1394,7 +1401,7 @@ function openEvent(e){
       <div class="row3"><div class="field"><label>Date</label><input type="date" id="evDate" value="${esc(e.date)}"></div>
       <div class="field"><label>Time</label><input type="text" id="evTime" value="${esc(e.time||'')}"></div>
       <div class="field"><label>Week</label><div class="weekshow" id="evWeek"></div><div class="hint">Worked out from the date.</div></div></div>
-      <div class="field"><label>CFs assigned</label><div class="checks" id="evCfs">${roster.map(n => `<label><input type="checkbox" value="${esc(n)}" ${e.cfs.includes(n)?'checked':''}>${esc(n)}</label>`).join('') || '<span class="muted">Add CFs on the CFs tab first.</span>'}</div></div>
+      <div class="field"><label>CFs assigned</label><div class="checks" id="evCfs">${roster.map(n => `<label><input type="checkbox" value="${esc(n)}" ${e.cfs.includes(n)?'checked':''}>${esc(n)}</label>`).join('') || '<span class="muted">Add CFs in Settings → CFs first.</span>'}</div></div>
       <div class="field"><label>Notes</label><input type="text" id="evNotes" value="${esc(e.notes||'')}"></div>
       ${!isNew && !e.custom ? '<p class="muted" style="font-size:13px">Changing the date or time here keeps it, even if the quarter is edited later.</p>' : ''}`,
     danger: isNew ? null : 'Delete event', onDanger: async () => { await api('deleteEvent', { id:e.id }); S.events = S.events.filter(x=>x.id!==e.id); renderSchedule(); toast('Event deleted'); },
@@ -1561,7 +1568,7 @@ async function loadStarter(){
     if(!S.cfs.length){ await api('saveCFs', { cfs:st.cfs, renames:{} }); S.cfs = st.cfs; }
     await api('saveQuarter', { quarter:st.quarter, events:st.events });
     S.quarterId = st.quarter.id; LS.set('ep_quarter', st.quarter.id); await load();
-    toast('Winter 2027 loaded. Add CF emails on the CFs tab and assign Wellness Wednesdays.');
+    toast('Winter 2027 loaded. Add CF emails in Settings → CFs and assign Wellness Wednesdays.');
   }catch(err){ toast(err.message, true); }
 }
 
