@@ -259,7 +259,7 @@ function formChoices(){
   return S.events.filter(e => e.quarterId === S.quarterId && names[e.type] && e.date)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map(e => `${names[e.type]}${e.week ? ' Week ' + e.week : ''} (${fmtDate(e.date)})`)
-    .concat(['Wing Social (pick your date in the program date question)']);
+    .concat(['Wing Social']);   // its date comes from the form's separate "Wing social date" question
 }
 function formChoicesBox(){
   const q = S.quarters.find(x => x.id === S.quarterId), list = formChoices();
