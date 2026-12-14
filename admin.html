@@ -16,7 +16,7 @@
   html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
   button,input,select,textarea{font:inherit;color:inherit}
   a{color:var(--brand)}
-  .wrap{max-width:1180px;margin:0 auto;padding:0 18px 60px}
+  .wrap{max-width:1400px;margin:0 auto;padding:0 18px 60px}
   header.top{background:var(--brand);color:var(--brand-ink)}
   header.top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}
   header.top h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.2px}
@@ -27,11 +27,19 @@
   .hdrlink{color:#fff;font-size:14px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 11px}
   .hdrlink:hover{background:rgba(255,255,255,.12)}
   .role{font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.18)}
-  nav.tabs{display:flex;gap:4px;margin:16px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-  nav.tabs::-webkit-scrollbar{display:none}
-  nav.tabs button{flex:none}
-  nav.tabs button{background:none;border:0;padding:10px 14px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:600}
-  nav.tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
+  .layout{display:grid;grid-template-columns:160px minmax(0,1fr);gap:24px;align-items:start;margin-top:18px}
+  nav.tabs{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px}
+  nav.tabs button{background:none;border:0;border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer;color:var(--muted);font-weight:600;font-size:15px}
+  nav.tabs button:hover{background:#fff;color:var(--ink)}
+  nav.tabs button.on{background:#fff;color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
+  @media (max-width:900px){
+    .layout{display:block;margin-top:0}
+    nav.tabs{position:static;flex-direction:row;margin:16px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+    nav.tabs::-webkit-scrollbar{display:none}
+    nav.tabs button{flex:none;border-radius:0;padding:10px 14px;border-bottom:2px solid transparent;margin-bottom:-1px;font-size:inherit}
+    nav.tabs button.on,nav.tabs button:hover{background:none;box-shadow:none}
+    nav.tabs button.on{border-bottom-color:var(--brand)}
+  }
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
   .btn:hover{border-color:#c9c4b8}
   .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
@@ -46,6 +54,8 @@
   .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .progress{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-left:auto}
   .progress b{color:var(--ink)}
+  .acts2{display:flex;gap:6px;flex-wrap:wrap}
+  .chip .n{opacity:.6;font-weight:500;margin-left:2px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
   .notice{font-size:13px;color:var(--muted);margin:0 0 12px}
   /* event list */
@@ -62,7 +72,7 @@
   .etype.wing{background:#ede4f7;color:#5b2d8e}
   .groupbadge{display:inline-block;font-size:12px;font-weight:700;color:#5b2d8e;background:#f4eefb;border:1px solid #dccdf0;border-radius:99px;padding:1px 8px;margin-top:4px}
   /* wing social checklist beside the schedule */
-  body.wide .wrap{max-width:1520px}
+  body.wide .wrap{max-width:1720px}
   .schedgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
   .wingpanel{position:sticky;top:12px;padding:14px 16px}
   .wingpanel h3{margin:0 0 2px;font-size:16px}
@@ -73,7 +83,7 @@
   .wingrow .tick{width:20px;height:20px;font-size:12px;margin-top:1px}
   .wingrow .wn{font-weight:600}
   .wingrow .ws{font-size:12.5px;color:var(--muted)}
-  @media (max-width:1299px){ .schedgrid{grid-template-columns:1fr} .wingpanel{position:static;order:-1} .winglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:16px} }
+  @media (max-width:1439px){ .schedgrid{grid-template-columns:1fr} .wingpanel{position:static;order:-1} .winglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:16px} }
   .ename{font-weight:700;margin:4px 0 2px}
   .emeta{font-size:13px;color:var(--muted)}
   .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;margin-bottom:5px}
@@ -258,8 +268,7 @@ function formChoices(){
   const names = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday' };
   return S.events.filter(e => e.quarterId === S.quarterId && names[e.type] && e.date)
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map(e => `${names[e.type]}${e.week ? ' Week ' + e.week : ''} (${fmtDate(e.date)})`)
-    .concat(['Wing Social']);   // its date comes from the form's separate "Wing social date" question
+    .map(e => `${names[e.type]}${e.week ? ' Week ' + e.week : ''} (${fmtDate(e.date)})`);   // Wing Social is picked in its own question in the form, not this list
 }
 function formChoicesBox(){
   const q = S.quarters.find(x => x.id === S.quarterId), list = formChoices();
@@ -911,8 +920,10 @@ function render(){
     ${S.formError && isAdmin() ? `<div class="banner"><b>Couldn't read the form responses sheet:</b> ${esc(S.formError)} <a href="#" data-tab="settings">Check the link in Settings</a>.</div>` : ''}
     ${S.posterError && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${esc(S.posterError)}</div>` : ''}
     ${posterSetupNote() && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${posterSetupNote()}</div>` : ''}
-    <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav>
-    <div id="tabBody"></div>`;
+    <div class="layout">
+      <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav>
+      <div id="tabBody"></div>
+    </div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
   document.body.classList.toggle('wide', S.tab === 'schedule');
   ({ schedule: renderSchedule, shopping: renderShopping, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
@@ -1191,21 +1202,16 @@ function renderSchedule(){
   const gen = generate(q), skipped = gen.skipped.filter(s => S.filter === 'all' || S.filter === s.type);
   const breakLines = gen.breaks.map(b => `No events ${fmtDate(b.date)} – ${fmtDate(b.end)} (${esc(b.why)}, not a numbered week)`);
   const now = quarterNow(q);
-  const nowSub = now.state === 'during' ? `${fmtDate(mondayOf(todayStr()))} – ${fmtDate(addDays(mondayOf(todayStr()),4))}` : '';
   body.innerHTML = `
-    <div class="nowbar"><span class="dot"></span>${esc(now.label || '')}${nowSub ? ` <span class="sub2">· ${nowSub}</span>` : ''}</div>
     <div class="toolbar">
-      <button class="chip ${S.filter==='all'?'on':''}" data-f="all">All (${all.length})</button>
-      ${types.map(([k,t]) => `<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${esc(t.name)} (${all.filter(e=>e.type===k).length})</button>`).join('')}
-      <button class="chip ${S.filter==='wing'?'on':''}" data-f="wing">Wing socials (${all.filter(e=>e.type==='wing').length})</button>
-      <button class="chip ${S.filter==='missing'?'on':''}" data-f="missing">Missing something (${all.filter(e=>!(posterDone(e)&&formDone(e))).length})</button>
+      ${[['all','All',all.length,'Every event']].concat(types.map(([k,t]) => [k, t.short, all.filter(e=>e.type===k).length, t.name]), [['wing','Wing',all.filter(e=>e.type==='wing').length,'Wing socials'], ['missing','Missing',all.filter(e=>!(posterDone(e)&&formDone(e))).length,'Missing a poster or form']])
+        .map(([k,l,n,tip]) => `<button class="chip ${S.filter===k?'on':''}" data-f="${k}" title="${esc(tip)}">${esc(l)} <span class="n">${n}</span></button>`).join('')}
       <div class="progress"><span>Posters <b class="count">${pc}/${all.length}</b></span><span>Forms <b class="count">${fc}/${all.length}</b></span></div>
-    </div>
-    <div class="toolbar">
-      <button class="btn primary" id="pdfBtn">⬇ Printable PDF of posters</button>
-      ${isAdmin() ? `<button class="btn" id="remindAll">✉ Email reminders for missing items</button><button class="btn" id="addEv">+ Add event</button>` : ''}
-      ${(S.posterFolders||{})[q.id] ? `<a class="btn" href="${esc(S.posterFolders[q.id])}" target="_blank" rel="noopener">📁 ${esc(q.name)} posters in Drive</a>` : ''}
-      <span class="muted" style="font-size:13px">Posters come in automatically when CFs attach them in the program form. You can also drop a file onto an event here.</span>
+      <div class="acts2">
+        <button class="btn small primary" id="pdfBtn" title="Printable PDF of this quarter's posters">⬇ Print posters</button>
+        ${isAdmin() ? `<button class="btn small" id="remindAll" title="Email CFs who are missing a poster or form">✉ Remind all</button><button class="btn small" id="addEv">+ Event</button>` : ''}
+        ${(S.posterFolders||{})[q.id] ? `<a class="btn small" href="${esc(S.posterFolders[q.id])}" target="_blank" rel="noopener" title="${esc(q.name)} posters in Google Drive">📁 Drive</a>` : ''}
+      </div>
     </div>
     <div id="pdfMsg"></div>
     <div class="schedgrid"><div>
