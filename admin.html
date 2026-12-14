@@ -32,6 +32,7 @@
   nav.tabs button{background:none;border:0;border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer;color:var(--muted);font-weight:600;font-size:15px}
   nav.tabs button:hover{background:#fff;color:var(--ink)}
   nav.tabs button.on{background:#fff;color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
+  .linkrow{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
   .subtabs{display:inline-flex;gap:2px;background:#ebe7de;border-radius:10px;padding:3px;margin-bottom:14px}
   .subtabs button{border:0;background:none;border-radius:8px;padding:7px 16px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}
   .subtabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -45,6 +46,8 @@
   }
   .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
   .btn:hover{border-color:#c9c4b8}
+  a.btn{text-decoration:none;color:var(--ink)}
+  a.btn.primary{color:#fff}
   .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
   .btn.primary:hover{filter:brightness(1.08)}
   .btn.small{padding:4px 9px;font-size:13px}
@@ -1584,7 +1587,11 @@ function renderSettings(){
     <button class="btn" id="saveApi">Connect</button> ${apiUrl() ? '<span class="muted" style="font-size:13px;margin-left:6px">Connected</span>' : '<span class="muted" style="font-size:13px;margin-left:6px">Demo mode</span>'}`}
   </div>
 
-  <div class="card section"><h2>Program form</h2><p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the poster the CF attaches (the form's file upload question) as the event's poster, uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the event the CF picks from the form's list (like "Wellness Wednesday Week 2 (Wed, Jan 13)"), or else by the program date. Change the link any time, for example to test with a different form first.</p>
+  <div class="card section"><h2>Program form</h2>
+    ${/^https?:\/\//i.test(st.formLink||'') || /^https?:\/\//i.test(st.formSheetUrl||'') ? `<div class="linkrow">
+      ${/^https?:\/\//i.test(st.formLink||'') ? `<a class="btn small primary" href="${esc(st.formLink)}" target="_blank" rel="noopener">Open the form ↗</a><button class="btn small" id="copyFormLink" title="${esc(st.formLink)}">Copy form link</button>` : ''}
+      ${/^https?:\/\//i.test(st.formSheetUrl||'') ? `<a class="btn small" href="${esc(st.formSheetUrl)}" target="_blank" rel="noopener">Responses sheet ↗</a>` : ''}
+    </div>` : ''}<p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the poster the CF attaches (the form's file upload question) as the event's poster, uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the event the CF picks from the form's list (like "Wellness Wednesday Week 2 (Wed, Jan 13)"), or else by the program date. Change the link any time, for example to test with a different form first.</p>
     <div class="field"><label>Form link for CFs (used in reminder emails, and old upload-page links go here)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
     <div class="field"><label>Responses sheet link</label><input type="url" id="sFormSheet" value="${esc(st.formSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…">
       <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
@@ -1627,6 +1634,11 @@ function renderSettings(){
       btn.disabled = false; btn.textContent = 'Sort posters into quarter folders';
       const d = await api('load'); S.posterFolders = d.posterFolders || {}; S.settings = d.settings || S.settings;
     });
+  };
+  if($('#copyFormLink')) $('#copyFormLink').onclick = async () => {
+    const u = S.settings.formLink || '';
+    try{ await navigator.clipboard.writeText(u); toast('Copied the form link'); }
+    catch(err){ const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); toast('Copied the form link'); }
   };
   if($('#copyChoices')) $('#copyChoices').onclick = async () => {
     const t = $('#choiceList'); t.select();
