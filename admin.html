@@ -496,13 +496,14 @@ async function demoApi(action, p){
         shopping:['Chocolate pudding cups x60 – $30','Oreos x4 packs – $16','Gummy worms x3 bags – $12','Clear cups and spoons – $14','Napkins – $5','Total: about $77'],
         collaborators:['Emerson','Claire'] } }] }; }
       // Sample prices for the sample shopping list, so the Shopping tab can be tried in demo mode.
-      const at = new Date().toISOString(), P = (store, title, price) => ({ store, title, price, url: store === 'walmart' ? 'https://www.walmart.com/search?q=' + encodeURIComponent(title) : 'https://www.amazon.com/s?k=' + encodeURIComponent(title) });
+      let n = 100; const at = new Date().toISOString(), P = (store, title, price) => ({ store, title, price, id: store === 'walmart' ? String(++n) : undefined, url: store === 'walmart' ? 'https://www.walmart.com/search?q=' + encodeURIComponent(title) : 'https://www.amazon.com/s?k=' + encodeURIComponent(title) });
       const prices = { 'chocolate pudding cups': { at, walmart:[P('walmart','Great Value Chocolate Pudding Cups, 12 ct',3.48)], amazon:[P('amazon','Snack Pack Chocolate Pudding Cups, 12 Count',5.29)] },
         'oreos': { at, walmart:[P('walmart','OREO Chocolate Sandwich Cookies, Family Size',4.98)], amazon:[P('amazon','OREO Chocolate Sandwich Cookies, Family Size, 18.12 oz',4.79)] },
         'gummy worms': { at, walmart:[P('walmart','Trolli Sour Brite Crawlers Gummy Worms, 5 oz',1.98)], amazon:[P('amazon','Trolli Sour Brite Crawlers, 5 oz bag',2.49)] },
         'clear cups and spoons': { at, walmart:[P('walmart','Clear Plastic Dessert Cups with Spoons, 50 ct',9.97)], amazon:[P('amazon','50 Pack 9 oz Clear Dessert Cups with Spoons',11.99)] },
         'napkins': { at, walmart:[P('walmart','Great Value Everyday Napkins, 250 ct',2.97)], amazon:[] } };
-      return ok({ role:'admin', demo:true, quarters:s.quarters, events:s.events, cfs:s.cfs, settings:s.settings, forms, shopping: { picks:(s.shopping||{}).picks||{}, prices } });
+      const aisles = { '101': { aisle:'A14', store:'Sample Supercenter' }, '103': { aisle:'B7', store:'Sample Supercenter' }, '104': { aisle:'H22', store:'Sample Supercenter' }, '105': { aisle:'B3', store:'Sample Supercenter' } };
+      return ok({ role:'admin', demo:true, quarters:s.quarters, events:s.events, cfs:s.cfs, settings:s.settings, forms, shopping: { picks:(s.shopping||{}).picks||{}, prices, aisles } });
     }
     case 'saveQuarter': {
       s.quarters = s.quarters.filter(q => q.id !== p.quarter.id).concat([p.quarter]);
@@ -951,7 +952,8 @@ function renderShopping(){
   const noList = evs.filter(e => ((FORMS[e.id]||{}).responses||[]).length && !shopItems(e).length);
   const fresh = p => p && p.at && Date.now() - Date.parse(p.at) < 7*86400000 && !p.error;
   const need = [...new Set(visible.flatMap(x => x.items).filter(it => !fresh(shopPrices(it))).map(it => it.q))];
-  const hasKey = !!S.settings.serpKeyEnd;
+  const oldScript = !S.demo && (S.backend || 0) < 3;
+  const hasKey = !oldScript && !!S.settings.serpKeyEnd;
   const quota = S.priceQuota;
   const quotaText = quota && quota.left != null ? `${quota.left} SerpApi searches left this month` : quota && quota.error ? `SerpApi: ${quota.error}` : '';
   let toOrder = 0, all = 0;
@@ -986,12 +988,14 @@ function renderShopping(){
       <table class="shoptable"><thead><tr><th style="width:1%">Ordered</th><th>Item (from the form)</th><th class="hide-sm">Buy</th><th>Cheapest find</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }).join('');
   body.innerHTML = `
-    ${hasKey ? '' : `<div class="banner" style="margin:0 0 12px"><b>Turn on price lookups:</b> make a free account at <a href="https://serpapi.com/users/sign_up" target="_blank" rel="noopener">serpapi.com</a> (250 searches a month; each item uses 2), copy your API key from its dashboard, and paste it in <a href="#" data-tab="settings">Settings → Shopping prices</a>. Until then, each item has search links.</div>`}
+    ${oldScript ? `<div class="banner" style="margin:0 0 12px"><b>The Apps Script is still running the old code,</b> so it can't look up prices or see your SerpApi key yet. In Apps Script: paste in the new Code.gs and click Save, pick <b>authorize</b> in the function menu and click Run (then Allow), then <b>Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy</b>. Saving alone doesn't change the live site. Then reload this page.</div>`
+      : hasKey ? '' : `<div class="banner" style="margin:0 0 12px"><b>Turn on price lookups:</b> make a free account at <a href="https://serpapi.com/users/sign_up" target="_blank" rel="noopener">serpapi.com</a> (250 searches a month; each item uses 2), copy your API key from its dashboard, and paste it in <a href="#" data-tab="settings">Settings → Shopping prices</a>. Until then, each item has search links.</div>`}
     <div class="toolbar">
       <button class="chip ${S.shopFilter==='upcoming'?'on':''}" data-sf="upcoming">Upcoming</button>
       <button class="chip ${S.shopFilter==='toorder'?'on':''}" data-sf="toorder">Still to order</button>
       <button class="chip ${S.shopFilter==='all'?'on':''}" data-sf="all">Whole quarter</button>
       ${hasKey ? `<button class="btn primary" id="findAll" ${need.length ? '' : 'disabled'}>${need.length ? `🔎 Find prices for ${need.length} item${need.length===1?'':'s'} (uses ${need.length*2} searches)` : '✓ All prices found'}</button>` : ''}
+      <button class="btn" id="walmartList">🖨 Walmart in-store list</button>
       <span class="muted" style="font-size:13px">${esc(quotaText)}</span>
       <div class="progress"><span>To order <b>${money(toOrder)}</b></span><span>Total <b>${money(all)}</b></span></div>
     </div>
@@ -1002,6 +1006,7 @@ function renderShopping(){
   body.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { S.shopFilter = b.dataset.sf; renderShopping(); });
   body.querySelectorAll('[data-tab]').forEach(b => b.onclick = ev => { ev.preventDefault(); S.tab = b.dataset.tab; render(); });
   if($('#findAll')) $('#findAll').onclick = () => findPrices(need);
+  $('#walmartList').onclick = () => openWalmartList(withItems);
   body.querySelectorAll('[data-find]').forEach(a => a.onclick = ev => { ev.preventDefault(); findPrices([a.dataset.find], true); });
   body.querySelectorAll('[data-ordered]').forEach(c => c.onchange = () => saveShop(c.dataset.ordered, { ordered: c.checked }));
   body.querySelectorAll('[data-buy]').forEach(i => i.onchange = () => saveShop(i.dataset.buy, { buy: Math.max(0, Math.round(Number(i.value) || 0)) }));
@@ -1019,6 +1024,83 @@ function saveShop(key, change){
   picks[key] = { ...before, ...change };
   renderShopping();
   api('saveShop', { key, ...change }).catch(err => { picks[key] = before; renderShopping(); toast("Couldn't save that: " + err.message, true); });
+}
+/* Printable Walmart list: only items whose pick is a Walmart product and that aren't marked ordered,
+   sorted by aisle at the store chosen in Settings so it can be walked in order. */
+function walmartStoreNum(v){ v = String(v||'').trim(); const m = v.match(/store\/(\d+)/i) || v.match(/^(\d{1,6})$/); return m ? m[1] : ''; }
+function walmartId(pick){ if(!pick) return ''; if(pick.id) return String(pick.id); const m = String(pick.url||'').match(/\/ip\/(?:[^/?#]+\/)?(\d+)/); return m ? m[1] : ''; }
+function aisleSortKey(a){
+  const m = String(a||'').toUpperCase().match(/^([A-Z]*)\s*-?\s*(\d*)/);
+  if(!a || !m) return 'ZZZZ';
+  return (m[1] || '').padEnd(3, ' ') + String(Number(m[2]||0)).padStart(4, '0') + String(a).toUpperCase();
+}
+function openWalmartList(withItems){
+  const today = todayStr();
+  const evs = withItems.map(x => ({ ...x, items: x.items.filter(it => { const p = shopPick(it); return p && p.store === 'walmart' && !shopState(it).ordered; }) })).filter(x => x.items.length);
+  if(!evs.length){ toast('Nothing to buy at Walmart right now: no unordered items have a Walmart pick.', true); return; }
+  // Events in the next two weeks start checked; if there are none, the next event does.
+  const soon = evs.some(x => x.e.date <= addDays(today, 14)) ? addDays(today, 14) : evs[0].e.date;
+  const m = openModal({ title: 'Walmart in-store list', ok: 'Print the list',
+    body: `<p class="muted" style="margin-top:0">Only items picked from Walmart that aren't marked ordered. Pick the events to shop for:</p>
+      <div class="checks" id="wlEvents" style="flex-direction:column;align-items:stretch">${evs.map(x => `<label><input type="checkbox" value="${esc(x.e.id)}" ${x.e.date <= soon ? 'checked' : ''}>${esc(fmtDate(x.e.date))} · ${esc(typeInfo(x.e).short)} · ${esc(eventName(x.e))} <span class="muted">(${x.items.length} item${x.items.length===1?'':'s'})</span></label>`).join('')}</div>
+      ${S.demo ? '' : (S.backend||0) < 4 ? '<p class="msg info">To get aisle numbers on the list, update the Apps Script to the newest Code.gs (paste, Save, then Deploy → Manage deployments → ✏️ → New version).</p>'
+        : !walmartStoreNum(S.settings.walmartStore) ? '<p class="msg info">Pick your Walmart store in Settings → Shopping prices to get aisle numbers on the list.</p>' : ''}
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="wlMark"> Mark these items as ordered after printing</label>`,
+    onOk: async bg => {
+      const ids = [...bg.querySelectorAll('#wlEvents input:checked')].map(i => i.value);
+      if(!ids.length){ toast('Pick at least one event.', true); return false; }
+      const chosen = evs.filter(x => ids.includes(x.e.id));
+      const w = window.open('', '_blank');
+      if(w) w.document.write('<!doctype html><title>Walmart list</title><body style="font:16px system-ui,sans-serif;padding:40px;color:#555">Finding aisles…</body>');
+      await fillAisles(chosen);
+      const html = walmartListHtml(chosen);
+      if(w && !w.closed){ w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try{ w.focus(); w.print(); }catch(e){} }, 400); }
+      else { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0'; document.body.appendChild(f); f.contentDocument.write(html); f.contentDocument.close(); setTimeout(() => { f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 400); }
+      if(bg.querySelector('#wlMark').checked) chosen.forEach(x => x.items.forEach(it => saveShop(it.key, { ordered: true })));
+    }});
+  checkGroup(m);
+}
+// Looks up the aisle of each Walmart product not looked up yet (needs the SerpApi key and a store in Settings).
+async function fillAisles(chosen){
+  if(S.demo || !S.settings.serpKeyEnd || !walmartStoreNum(S.settings.walmartStore) || (S.backend||0) < 4) return;
+  const aisles = S.shopping.aisles || (S.shopping.aisles = {});
+  let todo = [...new Set(chosen.flatMap(x => x.items).map(it => walmartId(shopPick(it))).filter(id => id && !aisles[id]))];
+  try{
+    while(todo.length){
+      const r = await api('findAisles', { ids: todo });
+      Object.assign(aisles, r.aisles || {});
+      if(r.storeName) S.walmartStoreName = r.storeName;
+      if(r.quota) S.priceQuota = r.quota;
+      const got = Object.keys(r.aisles || {});
+      todo = todo.filter(id => !got.includes(id));
+      if(!got.length){ if(r.error) toast('Couldn\'t look up some aisles: ' + r.error, true); break; }
+    }
+  }catch(err){ toast('Couldn\'t look up aisles: ' + err.message, true); }
+}
+function walmartListHtml(chosen){
+  const aisles = S.shopping.aisles || {};
+  const rows = chosen.flatMap(x => x.items.map(it => { const p = shopPick(it), id = walmartId(p), a = aisles[id] || {}; return { it, p, aisle: a.aisle || '', store: a.store || '', e: x.e, buy: shopBuy(it) }; }));
+  rows.sort((a, b) => aisleSortKey(a.aisle).localeCompare(aisleSortKey(b.aisle)) || a.it.name.localeCompare(b.it.name));
+  const storeName = rows.map(r => r.store).find(Boolean) || S.walmartStoreName || (walmartStoreNum(S.settings.walmartStore) ? 'Walmart store #' + walmartStoreNum(S.settings.walmartStore) : 'Walmart');
+  const total = rows.reduce((t, r) => t + r.p.price * r.buy, 0);
+  const tr = r => `<tr><td class="box">☐</td><td class="aisle">${r.aisle ? esc(r.aisle) : '<span class="na">—</span>'}</td>
+    <td><b>${esc(r.it.name)}</b><div class="prod">${esc(r.p.title)}</div></td><td class="num">${r.buy}</td><td class="num">${money(r.p.price * r.buy)}</td>
+    <td class="for">${esc(fmtDate(r.e.date))} ${esc(typeInfo(r.e).short)}</td></tr>`;
+  const withAisle = rows.filter(r => r.aisle), noAisle = rows.filter(r => !r.aisle);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Walmart list · ${esc(S.settings.hallName || 'Finn Hall')}</title><style>
+    body{font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111;margin:24px}
+    h1{font-size:20px;margin:0}.meta{color:#555;margin:4px 0 14px}
+    table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#555;border-bottom:2px solid #111;padding:5px 6px}
+    td{padding:7px 6px;border-bottom:1px solid #ccc;vertical-align:top}.box{font-size:18px;width:22px}.aisle{font-weight:700;font-size:15px;white-space:nowrap;width:60px}
+    .num{text-align:right;white-space:nowrap;width:50px}.for{white-space:nowrap;color:#444;width:95px}.prod{color:#555;font-size:11.5px;margin-top:2px}
+    .na{color:#999}h2{font-size:13px;margin:18px 0 4px;text-transform:uppercase;letter-spacing:.4px;color:#555}
+    .tot{text-align:right;font-weight:700;font-size:15px;margin-top:10px}tr{page-break-inside:avoid}
+    @media print{body{margin:10mm}}</style></head><body>
+    <h1>Walmart list · ${esc(storeName)}</h1>
+    <div class="meta">${esc(S.settings.hallName || 'Finn Hall')} · printed ${esc(fmtDate(todayStr()))} · for ${chosen.map(x => esc(fmtDate(x.e.date) + ' ' + typeInfo(x.e).short)).join(', ')} · ${rows.length} item${rows.length===1?'':'s'}${withAisle.length ? ' · sorted by aisle' : ''}</div>
+    <table><thead><tr><th></th><th>Aisle</th><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th>For</th></tr></thead><tbody>${withAisle.map(tr).join('')}</tbody></table>
+    ${noAisle.length ? `${withAisle.length ? '<h2>No aisle listed (ask, or check the Walmart app)</h2>' : ''}<table>${withAisle.length ? '' : '<thead><tr><th></th><th>Aisle</th><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th>For</th></tr></thead>'}<tbody>${noAisle.map(tr).join('')}</tbody></table>` : ''}
+    <div class="tot">Estimated total ${money(total)}</div></body></html>`;
 }
 async function findPrices(queries, force){
   const msg = $('#findMsg'), btn = $('#findAll');
@@ -1458,7 +1540,9 @@ function renderSettings(){
 
   <div class="card section"><h2>Shopping prices</h2><p>The Shopping tab finds each item from the program form on Walmart and Amazon and links to the cheaper one. It uses <a href="https://serpapi.com/users/sign_up" target="_blank" rel="noopener">SerpApi</a>: the free plan has 250 searches a month, and each item uses 2 (one per store). An item's prices are kept for a week, so they're only looked up again after that.</p>
     <div class="field"><label>SerpApi API key</label><input type="password" id="sSerpKey" autocomplete="off" value="" placeholder="${st.serpKeyEnd ? 'Saved (ends in …' + esc(st.serpKeyEnd) + '). Paste a new key to replace it.' : 'Paste your key from serpapi.com → Dashboard → Your Private API Key'}">
-      <div class="hint">Kept in your Google Sheet only. It's never sent back to this page.${st.serpKeyEnd ? ' <a href="#" id="rmSerpKey">Remove the key</a>' : ''}</div></div></div>
+      <div class="hint">Kept in your Google Sheet only. It's never sent back to this page.${st.serpKeyEnd ? ' <a href="#" id="rmSerpKey">Remove the key</a>' : ''}</div></div>
+    <div class="field"><label>Walmart store (for the printable in-store list)</label><input type="text" id="sWalmart" value="${esc(st.walmartStore||'')}" placeholder="e.g. https://www.walmart.com/store/2280-mountain-view-ca">
+      <div class="hint">Find your store at <a href="https://www.walmart.com/store-finder" target="_blank" rel="noopener">walmart.com/store-finder</a>, open its page, and paste the link (or just the store number). Walmart prices are then that store's prices, and the printed list shows each item's aisle there. Each Walmart item's aisle uses 1 search the first time.</div></div></div>
 
   <div class="card section"><h2>Site</h2>
     <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div></div></div>
@@ -1519,6 +1603,8 @@ function renderSettings(){
     const settings = { ...readFormSettings(), reminderDays:$('#sDays').value.trim(), senderName:$('#sSender').value.trim(), replyTo:$('#sReply').value.trim(), posterFolderUrl:$('#sFolder').value.trim(),
       notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall' };
     const serpKey = $('#sSerpKey').value.trim();
+    settings.walmartStore = $('#sWalmart').value.trim();
+    if(settings.walmartStore && !walmartStoreNum(settings.walmartStore)) { toast('That Walmart store link doesn\'t have a store number in it. Open your store\'s page on walmart.com and copy that link.', true); return; }
     if(serpKey) settings.serpApiKey = serpKey;
     await guarded(e.currentTarget, async () => {
       await api('saveSettings', { settings });
