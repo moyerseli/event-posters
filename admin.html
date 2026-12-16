@@ -34,6 +34,8 @@
   nav.tabs button.on{background:#fff;color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
   .linkrow{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
   /* Residents tab */
+  .plan{margin:0 0 10px;padding-left:20px;font-size:14px} .plan li{margin:3px 0}
+  .chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;font-weight:400;color:var(--ink)} .chk input{margin-top:3px}
   .searchbox{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;min-width:200px}
   .restable{padding:4px 0}
   .rt-head,.rt-row{display:grid;grid-template-columns:minmax(0,2fr) 70px 80px 130px 120px 70px;gap:10px;align-items:center;padding:9px 16px;font-size:14px}
@@ -641,7 +643,7 @@ async function demoApi(action, p){
       const A = s.att, rid = () => 'r' + Math.random().toString(36).slice(2, 12);
       if(action === 'attPeople') return ok({ residents: A.residents, attendance: A.attendance });
       if(action === 'attSaveResidents'){ const used = new Set(A.attendance.map(a => a.residentId)), ids = new Set();
-        const rows = p.residents.filter(r => String(r.name||'').trim()).map(r => ({ id: r.id || rid(), name: r.name.trim(), floor: r.floor || '', room: r.room || '', active: r.active === 'no' ? 'no' : '', added: r.added || '' }));
+        const rows = p.residents.filter(r => String(r.name||'').trim()).map(r => ({ id: r.id || rid(), name: r.name.trim(), floor: r.floor || '', room: r.room || '', active: r.active === 'no' ? 'no' : '', added: r.added || '', email: r.email || '' }));
         rows.forEach(r => ids.add(r.id)); A.residents.forEach(o => { if(!ids.has(o.id) && used.has(o.id)) rows.push({ ...o, active:'no' }); });
         A.residents = rows; demoSave(s); return ok({ residents: rows }); }
       if(action === 'attLoad'){ const t = todayStr(), from = addDays(t, -21), to = addDays(t, 21);
@@ -1535,7 +1537,8 @@ function renderResidents(){
       ${floors.length ? `<select id="resFloor" class="small-select"><option value="">All floors</option>${floors.map(f => `<option ${f === S.resFloor ? 'selected' : ''} value="${esc(f)}">Floor ${esc(f)}</option>`).join('')}</select>` : ''}
       ${[['all', 'Everyone', active.length], ['came', 'Came this quarter', came.length], ['not', 'Hasn\'t come yet', active.length - came.length]].map(([k, l, n]) => `<button class="chip ${S.resShow === k ? 'on' : ''}" data-rs="${k}">${l} <span class="n">${n}</span></button>`).join('')}
       <div class="acts2">
-        <button class="btn small primary" id="addRes">+ Add residents</button>
+        <button class="btn small primary" id="upRoster" title="A CSV from the housing system: Name First, Name Last, Room, Email">⬆ Upload roster</button>
+        <button class="btn small" id="addRes">+ Add</button>
         <a class="btn small" href="${esc(attendanceUrl())}" target="_blank" rel="noopener" title="The page CFs use to check residents in">Attendance page ↗</a>
         <button class="btn small" id="copyAtt">Copy link</button>
         <button class="btn small" id="attMore" title="Change the code or lock this browser">⋯</button>
@@ -1554,14 +1557,14 @@ function renderResidents(){
           <span>${v.length ? `<b>${v.length}</b> event${v.length === 1 ? '' : 's'}` : '<span class="muted">none yet</span>'}</span><span>${last ? esc(fmtDate(last.date)) : '<span class="muted">—</span>'}</span>
           <span><button class="btn small" data-edit="${esc(r.id)}">Edit</button></span></div>
           ${open ? `<div class="rt-hist">${all.length ? all.map(e => `<span class="hist"><span class="etype ${typeClass(e)}">${e.type === 'wing' ? 'Wing' : e.type.toUpperCase()}</span> ${esc(fmtDate(e.date))} · ${esc(eventName(e))}</span>`).join('') : '<span class="muted">Hasn\'t been checked in at any event yet.</span>'}</div>` : ''}`; }).join('') || '<div class="empty" style="padding:16px">No one matches.</div>'}
-    </div>` : `<div class="card empty">No residents yet. Click <b>+ Add residents</b> and paste the roster: one person per line, like <code>Maya Lopez, 2, 214</code> (name, floor, room).</div>`}`;
+    </div>` : `<div class="card empty">No residents yet. Click <b>⬆ Upload roster</b> and pick the housing roster CSV (Name Last, Name First, Room Space Description, Portal Email), or <b>+ Add</b> to type names in.</div>`}`;
   const s = $('#resSearch'); s.oninput = () => { S.resQ = s.value; const pos = s.selectionStart; renderResidents(); const n = $('#resSearch'); n.focus(); n.setSelectionRange(pos, pos); };
   if($('#resFloor')) $('#resFloor').onchange = ev => { S.resFloor = ev.target.value; renderResidents(); };
   body.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { S.resShow = b.dataset.rs; renderResidents(); });
   if($('#sortMost')) $('#sortMost').onclick = ev => { ev.preventDefault(); S.resSortBy = S.resSortBy === 'most' ? '' : 'most'; renderResidents(); };
   body.querySelectorAll('.rt-row').forEach(row => row.onclick = ev => { if(ev.target.closest('button')) return; S.resOpen2 = S.resOpen2 || {}; S.resOpen2[row.dataset.rid] = !S.resOpen2[row.dataset.rid]; renderResidents(); });
   body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editResident(P.residents.find(r => r.id === b.dataset.edit)));
-  $('#addRes').onclick = addResidents;
+  $('#addRes').onclick = addResidents; $('#upRoster').onclick = uploadRoster;
   $('#copyAtt').onclick = async () => { try{ await navigator.clipboard.writeText(attendanceUrl()); }catch(e){} toast('Copied the attendance page link'); };
   $('#attMore').onclick = attCodeMenu;
 }
@@ -1573,6 +1576,101 @@ async function saveResidents(list, msg){
 function parseRoster(text){
   return text.split(/\r?\n/).map(l => l.split(/\t|,/).map(x => x.trim())).filter(p => p[0] && !/^(name|first name|resident)$/i.test(p[0]))
     .map(([name, floor = '', room = '']) => ({ name: name.replace(/\s+/g, ' '), floor: floor.replace(/^floor\s*/i, ''), room }));
+}
+// Housing roster CSV (e.g. "Name Last, Name First, Room Space Description, Portal Email, Check In Date").
+function parseCsv(text){
+  text = String(text).replace(/^﻿/, '');
+  const rows = []; let row = [], f = '', q = false;
+  for(let i = 0; i < text.length; i++){
+    const c = text[i];
+    if(q){ if(c === '"'){ if(text[i + 1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
+    else if(c === '"') q = true;
+    else if(c === ',' || c === '\t'){ row.push(f); f = ''; }
+    else if(c === '\n' || c === '\r'){ if(c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if(f || row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim()));
+}
+// "Finn Hall 214-A", "FINN-0214-1", "Floor 2 · 214" → room 214A / 214, floor 2.
+function roomFrom(text){
+  const t = String(text || '').trim();
+  if(!t) return { room:'', floor:'' };
+  const nums = [...t.matchAll(/(\d{3,4})(?:\s*-?\s*([A-Za-z])(?![A-Za-z]))?/g)];
+  const fl = t.match(/floor\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)\s*floor/i);
+  if(!nums.length) return { room: t.slice(0, 20), floor: fl ? (fl[1] || fl[2]) : '' };
+  const m = nums.find(x => !/^0/.test(x[1]) && Number(x[1]) >= 100) || nums[0];
+  const n = Number(m[1]);
+  return { room: String(n) + (m[2] ? m[2].toUpperCase() : ''), floor: fl ? (fl[1] || fl[2]) : n >= 100 ? String(Math.floor(n / 100)) : '' };
+}
+function rosterFromCsv(text){
+  const rows = parseCsv(text);
+  const hi = rows.slice(0, 10).findIndex(r => r.some(h => /first/i.test(h)) || r.some(h => /^\s*(full\s*|preferred\s*)?name\s*$/i.test(h)));
+  if(hi < 0) throw new Error('Couldn\'t find the column names (like Name First and Name Last) in that file.');
+  const H = rows[hi].map(h => String(h).trim().toLowerCase());
+  const col = re => H.findIndex(h => re.test(h));
+  const cFirst = col(/first/), cLast = col(/last/), cName = col(/^(full |preferred )?name$/), cRoom = col(/room|space|bed|unit/), cEmail = col(/e-?mail/);
+  const seen = new Set(), list = [];
+  rows.slice(hi + 1).forEach(r => {
+    const g = i => i >= 0 ? String(r[i] == null ? '' : r[i]).trim() : '';
+    let name = cFirst >= 0 || cLast >= 0 ? [g(cFirst), g(cLast)].filter(Boolean).join(' ') : g(cName);
+    if(cFirst < 0 && cLast < 0 && name.includes(',')){ const [l, f] = name.split(','); name = `${f.trim()} ${l.trim()}`; }   // "Last, First"
+    name = name.replace(/\s+/g, ' ').trim();
+    if(!name) return;
+    const email = /^[^\s@]+@[^\s@]+$/.test(g(cEmail)) ? g(cEmail).toLowerCase() : '';
+    const key = email || name.toLowerCase();
+    if(seen.has(key)) return; seen.add(key);
+    list.push({ name, email, ...roomFrom(g(cRoom)), roomText: g(cRoom) });
+  });
+  return { list, cols: { name: cFirst >= 0 || cLast >= 0 ? [rows[hi][cFirst], rows[hi][cLast]].filter(Boolean).join(' + ') : rows[hi][cName], room: cRoom >= 0 ? rows[hi][cRoom] : '', email: cEmail >= 0 ? rows[hi][cEmail] : '' } };
+}
+// Matches each roster row to someone already on the list (email first, then name) and works out what changes.
+function planRoster(incoming){
+  const next = S.people.residents.map(r => ({ ...r }));
+  const byEmail = new Map(next.filter(r => r.email).map(r => [r.email.toLowerCase(), r]));
+  const byName = new Map(next.map(r => [r.name.toLowerCase(), r]));
+  const matched = new Set(), adds = [], moves = [], same = [], back = [];
+  incoming.forEach(n => {
+    const ex = (n.email && byEmail.get(n.email)) || byName.get(n.name.toLowerCase());
+    if(ex && !matched.has(ex.id)){
+      matched.add(ex.id);
+      const wasOff = ex.active === 'no', changed = ex.room !== n.room || ex.floor !== n.floor || ex.name !== n.name;
+      Object.assign(ex, { name:n.name, room:n.room || ex.room, floor:n.floor || ex.floor, email:n.email || ex.email || '', active:'' });
+      (wasOff ? back : changed ? moves : same).push(ex);
+    } else { const r = { id:'', name:n.name, floor:n.floor, room:n.room, email:n.email, active:'', added:'roster ' + todayStr() }; next.push(r); adds.push(r); }
+  });
+  // People not in this file (moved out). Walk-ins stay: they were never on the housing roster.
+  const gone = next.filter(r => r.id && r.active !== 'no' && !matched.has(r.id) && !/^walk-in/.test(r.added || ''));
+  return { next, adds, moves, same, back, gone };
+}
+function uploadRoster(){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.csv,text/csv,.txt';
+  inp.onchange = async () => {
+    const file = inp.files[0]; if(!file) return;
+    let parsed;
+    try{ parsed = rosterFromCsv(await file.text()); }catch(err){ toast(err.message, true); return; }
+    if(!parsed.list.length){ toast('No names found in that file.', true); return; }
+    const plan = planRoster(parsed.list);
+    const show = (a, n = 4) => a.slice(0, n).map(r => esc(r.name) + (r.room ? ` <span class="muted">(${esc(r.room)})</span>` : '')).join(', ') + (a.length > n ? ` and ${a.length - n} more` : '');
+    const sample = parsed.list.slice(0, 4);
+    openModal({ title:'Update residents from the roster', wide:true, body:`
+      <p style="margin-top:0">Found <b>${parsed.list.length}</b> resident${parsed.list.length === 1 ? '' : 's'} in <b>${esc(file.name)}</b>. Names from <b>${esc(parsed.cols.name || '?')}</b>${parsed.cols.room ? `, rooms from <b>${esc(parsed.cols.room)}</b>` : ''}${parsed.cols.email ? `, matched by <b>${esc(parsed.cols.email)}</b>` : ''}.</p>
+      <table class="ctable" style="margin-bottom:12px"><tr><th>Name</th><th>Room in file</th><th>Room</th><th>Floor</th></tr>${sample.map(r => `<tr><td>${esc(r.name)}</td><td class="muted">${esc(r.roomText)}</td><td>${esc(r.room)}</td><td>${esc(r.floor)}</td></tr>`).join('')}</table>
+      <ul class="plan">
+        ${plan.adds.length ? `<li><b>${plan.adds.length} new</b>: ${show(plan.adds)}</li>` : ''}
+        ${plan.moves.length ? `<li><b>${plan.moves.length} updated</b> (new room or name): ${show(plan.moves)}</li>` : ''}
+        ${plan.back.length ? `<li><b>${plan.back.length} back on the list</b>, with their past check-ins: ${show(plan.back)}</li>` : ''}
+        ${plan.same.length ? `<li>${plan.same.length} already up to date</li>` : ''}
+      </ul>
+      ${plan.gone.length ? `<label class="chk"><input type="checkbox" id="dropGone" checked> Take the <b>${plan.gone.length}</b> people not in this file off the list (${show(plan.gone, 3)}). Their past check-ins are kept.</label>` : ''}
+      <div class="sub" style="margin-top:8px">Check In Date and other columns aren't used. Emails are kept on the staff side only, to recognize people who change rooms; CFs never see them.</div>`,
+      ok:'Update residents', onOk: async () => {
+        const drop = $('#dropGone') && $('#dropGone').checked;
+        const list = plan.next.map(r => drop && plan.gone.includes(r) ? { ...r, active:'no' } : r);
+        await saveResidents(list, `Residents updated: ${plan.adds.length} new, ${plan.moves.length + plan.back.length} updated${drop && plan.gone.length ? `, ${plan.gone.length} taken off` : ''}`);
+      } });
+  };
+  inp.click();
 }
 function addResidents(){
   const m = openModal({ title:'Add residents', wide:true, body:`<p class="muted" style="margin-top:0">One person per line: <b>name, floor, room</b>. Floor and room are optional. You can paste columns straight from a spreadsheet.</p>
@@ -1594,10 +1692,11 @@ function editResident(r){
   if(!r) return;
   openModal({ title:'Edit resident', body:`<div class="field"><label>Name</label><input type="text" id="erName" value="${esc(r.name)}"></div>
       <div class="row2"><div class="field"><label>Floor or wing</label><input type="text" id="erFloor" value="${esc(r.floor || '')}"></div><div class="field"><label>Room</label><input type="text" id="erRoom" value="${esc(r.room || '')}"></div></div>
+      <div class="field"><label>Email (optional)</label><input type="email" id="erEmail" value="${esc(r.email || '')}"><div class="hint">Only used to recognize them in the next roster upload.</div></div>
       ${r.added ? `<div class="sub">Added as ${esc(r.added)}</div>` : ''}`,
     ok:'Save', onOk: async () => {
       const name = $('#erName').value.trim(); if(!name){ toast('Type a name.', true); return false; }
-      await saveResidents(S.people.residents.map(x => x.id === r.id ? { ...x, name, floor:$('#erFloor').value.trim(), room:$('#erRoom').value.trim() } : x), 'Saved');
+      await saveResidents(S.people.residents.map(x => x.id === r.id ? { ...x, name, floor:$('#erFloor').value.trim(), room:$('#erRoom').value.trim(), email:$('#erEmail').value.trim().toLowerCase() } : x), 'Saved');
     },
     danger:'Take off the list', onDanger: async () => { await saveResidents(S.people.residents.filter(x => x.id !== r.id), `${r.name} taken off the list`); } });
 }
