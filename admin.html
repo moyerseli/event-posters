@@ -33,10 +33,22 @@
   nav.tabs button:hover{background:#fff;color:var(--ink)}
   nav.tabs button.on{background:#fff;color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
   .linkrow{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
+  /* Residents tab */
+  .searchbox{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;min-width:200px}
+  .restable{padding:4px 0}
+  .rt-head,.rt-row{display:grid;grid-template-columns:minmax(0,2fr) 70px 80px 130px 120px 70px;gap:10px;align-items:center;padding:9px 16px;font-size:14px}
+  .rt-head{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--line)}
+  .rt-head a{color:inherit}
+  .rt-row{border-top:1px solid var(--line);cursor:pointer}
+  .rt-row:first-of-type{border-top:0}
+  .rt-row:hover,.rt-row.open{background:#faf8f4}
+  .rt-hist{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 12px;background:#faf8f4;font-size:13px}
+  .hist{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+  @media (max-width:700px){ .rt-head{display:none} .rt-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px} .rt-row > span:nth-child(2),.rt-row > span:nth-child(3),.rt-row > span:nth-child(5){font-size:12px;color:var(--muted)} }
   /* Results tab */
   .results-bar .acts2{margin-left:auto;flex-wrap:nowrap}
   .cwrap{overflow-x:auto}
-  .small-select{border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px 8px;font:inherit;font-size:13px}
+  .small-select{border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px 8px;font:inherit;font-size:13px;width:auto}
   .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 12px}
   .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
   .stat b{display:block;font-size:24px;line-height:1.1}
@@ -580,7 +592,8 @@ async function demoApi(action, p){
         'clear cups and spoons': { at, walmart:[P('walmart','Clear Plastic Dessert Cups with Spoons, 50 ct',9.97)], amazon:[P('amazon','50 Pack 9 oz Clear Dessert Cups with Spoons',11.99)] },
         'napkins': { at, walmart:[P('walmart','Great Value Everyday Napkins, 250 ct',2.97)], amazon:[] } };
       const aisles = { '101': { aisle:'A14', store:'Sample Supercenter' }, '103': { aisle:'B7', store:'Sample Supercenter' }, '104': { aisle:'H22', store:'Sample Supercenter' }, '105': { aisle:'B3', store:'Sample Supercenter' } };
-      return ok({ role:'admin', demo:true, quarters:s.quarters, events:s.events, cfs:s.cfs, settings:s.settings, forms, shopping: { picks:(s.shopping||{}).picks||{}, prices, aisles }, post: demoPost(s), reviews: s.reviews || {} });
+      return ok({ role:'admin', demo:true, quarters:s.quarters, events:s.events, cfs:s.cfs, forms, shopping: { picks:(s.shopping||{}).picks||{}, prices, aisles }, post: demoPost(s), reviews: s.reviews || {},
+        checkins: (s.att && s.att.attendance || []).reduce((m, a) => (m[a.eventId] = (m[a.eventId] || 0) + 1, m), {}) , settings: { ...s.settings, attCodeSet: !!(s.att && s.att.code) } });
     }
     case 'saveQuarter': {
       s.quarters = s.quarters.filter(q => q.id !== p.quarter.id).concat([p.quarter]);
@@ -616,6 +629,34 @@ async function demoApi(action, p){
     }
     case 'saveShop': { s.shopping = s.shopping || { picks:{}, prices:{} }; const cur = s.shopping.picks[p.key] || {};
       if('pick' in p) cur.pick = p.pick; if('ordered' in p) cur.ordered = !!p.ordered; if('buy' in p) cur.buy = p.buy; s.shopping.picks[p.key] = cur; demoSave(s); return ok(); }
+    // Resident attendance in demo mode (kept in this browser; the attendance page uses the same storage)
+    case 'attStatus': return ok({ codeSet: !!(s.att && s.att.code) });
+    case 'attSetCode': { s.att = s.att || { residents:[], attendance:[] };
+      if(s.att.code && p.attCode !== s.att.code) throw new Error('That attendance code isn\'t right.');
+      if(String(p.newCode||'').trim().length < 6) throw new Error('Use at least 6 characters for the code.');
+      s.att.code = String(p.newCode).trim(); demoSave(s); return ok(); }
+    case 'attLoad': case 'attPeople': case 'attMark': case 'attSaveResidents': {
+      if(!s.att || !s.att.code) throw new Error('No attendance code has been set yet. Set one on the staff page (Residents tab).');
+      if(p.attCode !== s.att.code) throw new Error('That attendance code isn\'t right.');
+      const A = s.att, rid = () => 'r' + Math.random().toString(36).slice(2, 12);
+      if(action === 'attPeople') return ok({ residents: A.residents, attendance: A.attendance });
+      if(action === 'attSaveResidents'){ const used = new Set(A.attendance.map(a => a.residentId)), ids = new Set();
+        const rows = p.residents.filter(r => String(r.name||'').trim()).map(r => ({ id: r.id || rid(), name: r.name.trim(), floor: r.floor || '', room: r.room || '', active: r.active === 'no' ? 'no' : '', added: r.added || '' }));
+        rows.forEach(r => ids.add(r.id)); A.residents.forEach(o => { if(!ids.has(o.id) && used.has(o.id)) rows.push({ ...o, active:'no' }); });
+        A.residents = rows; demoSave(s); return ok({ residents: rows }); }
+      if(action === 'attLoad'){ const t = todayStr(), from = addDays(t, -21), to = addDays(t, 21);
+        const evs = s.events.filter(e => e.date >= from && e.date <= to).map(e => ({ id:e.id, type:e.type, title:e.title || '', kind: e.type === 'wing' ? 'Wing Social' : (CONFIG.EVENT_TYPES[e.type] || {}).name || 'Event', date:e.date, time:e.time, cfs:e.cfs || [] }));
+        const ids = new Set(evs.map(e => e.id));
+        return ok({ today:t, hallName:s.settings.hallName || 'Finn Hall', events:evs, cfs:s.cfs.map(c => c.name), residents:A.residents.filter(r => r.active !== 'no').map(({ id, name, floor, room }) => ({ id, name, floor, room })), attendance:A.attendance.filter(a => ids.has(a.eventId)) }); }
+      // attMark
+      let id = p.residentId, added = null;
+      if(!id){ const name = String(p.name||'').replace(/\s+/g, ' ').trim(); if(!name) throw new Error('Type the person\'s name.');
+        const same = A.residents.find(r => r.name.toLowerCase() === name.toLowerCase());
+        if(same){ id = same.id; same.active = ''; } else { added = { id: rid(), name, floor: p.floor || '', room:'', active:'', added:'walk-in · ' + (p.by||'') }; A.residents.push(added); id = added.id; } }
+      A.attendance = A.attendance.filter(a => !(a.eventId === p.eventId && a.residentId === id));
+      if(p.here !== false) A.attendance.push({ eventId:p.eventId, residentId:id, at:new Date().toISOString(), by:p.by || '' });
+      demoSave(s); return ok({ residentId:id, added });
+    }
     case 'saveReview': { s.reviews = s.reviews || {}; const r = { ...(s.reviews[p.id] || {}) }; if('rating' in p) r.rating = p.rating || ''; if('note' in p) r.note = p.note || '';
       if(r.rating || r.note) s.reviews[p.id] = r; else delete s.reviews[p.id]; demoSave(s); return ok(); }
     case 'linkPost': { s.postLinks = s.postLinks || {}; if(p.eventId) s.postLinks[p.key] = p.eventId; else delete s.postLinks[p.key]; demoSave(s); return ok(); }
@@ -942,7 +983,7 @@ function formDone(e){ const f = S.forms[e.id]; return !!(f && f.done) || e.formM
 
 function applyLoad(d){
   Object.assign(S, { quarters:d.quarters||[], events:(d.events||[]).map(normEvent), cfs:d.cfs||[], settings:d.settings||{}, forms:d.forms||{}, role:d.role||'cf', demo:!!d.demo, formError:d.formError||'', posterError:d.posterError||'', backend:d.backend||0, formPosterCol:d.formPosterCol||'', posterFolders:d.posterFolders||{}, shopping:d.shopping||{ picks:{}, prices:{} }, loaded:true });
-  S.post = d.post || null; S.reviews = d.reviews || {};
+  S.post = d.post || null; S.reviews = d.reviews || {}; S.checkins = d.checkins || {};
   S.events.forEach(e => { if(e.type === 'wing' && !e.week){ const q = S.quarters.find(x => x.id === e.quarterId); const w = q && isDate(e.date) ? weekOf(q, e.date) : 0; e.week = w > 0 ? w : 0; } });
   FORMS = S.forms;
   const fl = document.getElementById('formHdrLink');
@@ -992,7 +1033,7 @@ function render(){
   $('#quarterSel').style.display = '';
   // CFs and Quarters live inside Settings: the side menu shows Settings, and Settings has its own row of sub-tabs.
   const subs = [['settings','Site'], ['cfs','CFs'], ['quarters','Quarters']];
-  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['shopping','Shopping'], ['results','Results'], ['settings','Settings']] : [])];
+  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['shopping','Shopping'], ['results','Results'], ['residents','Residents'], ['settings','Settings']] : [])];
   const inSettings = subs.some(t => t[0] === S.tab);
   if(!tabs.find(t=>t[0]===S.tab) && !(inSettings && isAdmin())) S.tab = 'schedule';
   const menuOn = k => k === S.tab || (k === 'settings' && inSettings);
@@ -1007,7 +1048,7 @@ function render(){
     </div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
   document.body.classList.toggle('wide', S.tab === 'schedule');
-  ({ schedule: renderSchedule, shopping: renderShopping, results: renderResults, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
+  ({ schedule: renderSchedule, shopping: renderShopping, results: renderResults, residents: renderResidents, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
 }
 
 /* ---------------- Shopping tab ---------------- */
@@ -1268,8 +1309,9 @@ function postOf(e){ return ((S.post && S.post.byEvent) || {})[e.id] || []; }
 function resultOf(e){
   const rs = postOf(e);
   const top = k => { const a = rs.map(r => numIn(r.answers[k])).filter(n => n != null); return a.length ? Math.max(...a) : null; };
-  const att = top('attended'), stayed = top('stayed'), spent = top('spent');
-  return { rs, att, stayed, spent, budget: eventBudget(e), pillar: rs.map(r => r.pillar).find(Boolean) || '',
+  const ci = (S.checkins || {})[e.id] || 0, said = top('attended');
+  const att = said != null ? said : ci || null, stayed = top('stayed'), spent = top('spent');
+  return { rs, att, ci, attFromCheckins: said == null && ci > 0, stayed, spent, budget: eventBudget(e), pillar: rs.map(r => r.pillar).find(Boolean) || '',
     goals: rs.map(r => r.answers.goals).find(Boolean) || '', stayPct: att && stayed != null ? Math.min(1, stayed / att) : null };
 }
 function median(a){ const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; }
@@ -1315,6 +1357,9 @@ function renderResults(){
     return;
   }
   const today = todayStr(), typ = typicalAttendance();
+  // Names of who checked in come with the attendance code (if this browser has it).
+  if(!S.people && attCode() && !S._peopleTried && Object.keys(S.checkins || {}).length){ S._peopleTried = true;
+    loadPeople(attCode()).then(() => { if(S.tab === 'results') renderResults(); }).catch(() => LS.set('ep_attcode', '')); }
   const evs = quarterEvents().filter(e => e.date <= today || postOf(e).length).map(e => { const r = resultOf(e); return { e, r, rt: ratingOf(e, r, typ) }; });
   const withForm = evs.filter(x => x.r.rs.length);
   S.resFilter = S.resFilter || 'all'; S.resSort = S.resSort || 'date'; S.resPillar = S.resPillar || '';
@@ -1392,12 +1437,13 @@ function resultRow({ e, r, rt }){
     <div class="res-top">
       <div class="res-when">${fmtDate(e.date)}${e.week ? `<div class="sub">Week ${e.week}</div>` : ''}</div>
       <div class="res-what"><span class="etype ${typeClass(e)}">${e.type === 'wing' ? 'Wing' : e.type.toUpperCase()}</span> <b>${esc(title)}</b>${r.pillar ? ` <span class="pillar">${esc(r.pillar)}</span>` : ''}<div class="sub">${esc(cfs)}</div></div>
-      <div class="res-num"><b>${r.att ?? '—'}</b><span>came</span></div>
+      <div class="res-num"><b>${r.att ?? '—'}</b><span>${r.attFromCheckins ? 'checked in' : 'came'}${r.ci && !r.attFromCheckins ? `<br>${r.ci} checked in` : ''}</span></div>
       <div class="res-num"><b>${pct(r.stayPct)}</b><span>${r.stayed != null ? `stayed (${r.stayed})` : 'stayed'}</span></div>
       <div class="res-num"><b>${r.spent != null ? money(r.spent) : '—'}</b><span>${r.budget ? 'of ' + money(r.budget) : 'spent'}${per ? '<br>' + per : ''}</span></div>
       <div class="res-rate">${rateBox}<div class="sub">${why}</div></div>
     </div>
-    ${r.rs.length || isAdmin() ? `<details class="said" data-id="${esc(e.id)}" ${open ? 'open' : ''}><summary>${r.rs.length ? `What ${r.rs.length > 1 ? 'they' : 'the CF'} said${r.rs.length > 1 ? ` (${r.rs.length} responses)` : ''}` : 'Rate it yourself'}</summary>
+    ${r.rs.length || isAdmin() ? `<details class="said" data-id="${esc(e.id)}" ${open ? 'open' : ''}><summary>${r.rs.length ? `What ${r.rs.length > 1 ? 'they' : 'the CF'} said${r.rs.length > 1 ? ` (${r.rs.length} responses)` : ''}` : r.ci ? 'Who came' : 'Rate it yourself'}${r.rs.length && r.ci ? ' · who came' : ''}</summary>
+      ${r.ci ? (() => { const names = checkedInNames(e); return `<div class="said-one"><div class="sub"><b>Checked in by CFs (${r.ci})</b></div><div class="qa">${names ? names.map(esc).join(', ') : '<span class="muted">Open the Residents tab and enter the attendance code to see names here.</span>'}</div></div>`; })() : ''}
       ${resp}
       <div class="yourcall"><span class="muted">Your call:</span>
         <button class="btn small ${!rt.staff ? 'on' : ''}" data-id="${esc(e.id)}" data-rate="" title="Use the site's rating${rt.auto.rating ? ' (' + RATINGS[rt.auto.rating] + ')' : ''}">Auto${rt.auto.rating ? ' (' + RATINGS[rt.auto.rating] + ')' : ''}</button>
@@ -1423,6 +1469,146 @@ function saveReview(id, change){
 async function linkPost(key, eventId){
   try{ await api('linkPost', { key, eventId }); toast(eventId === '-' ? 'Hidden' : eventId ? 'Moved to that event' : 'Back to automatic matching'); await load(); }
   catch(err){ toast("Couldn't save that: " + err.message, true); }
+}
+/* ---------------- Residents tab ---------------- */
+// The hall's residents and who CFs checked in at each event (on attendance.html). Names only come from Google
+// with the attendance code, which this browser keeps after it's typed once (Lock forgets it).
+function attCode(){ return LS.get('ep_attcode', ''); }
+function attendanceUrl(){ try{ return new URL('attendance.html', location.href).href; }catch(e){ return 'attendance.html'; } }
+async function loadPeople(code){
+  const r = await api('attPeople', { attCode: code });
+  S.people = { residents: r.residents || [], attendance: r.attendance || [] };
+  LS.set('ep_attcode', code);
+  return S.people;
+}
+function residentById(){ const m = {}; ((S.people || {}).residents || []).forEach(r => { m[r.id] = r; }); return m; }
+function checkedInNames(e){
+  if(!S.people) return null;
+  const by = residentById();
+  return S.people.attendance.filter(a => a.eventId === e.id).map(a => (by[a.residentId] || {}).name || 'Someone removed').sort((a, b) => a.localeCompare(b));
+}
+function renderResidents(){
+  const body = $('#tabBody');
+  if(!S.demo && (S.backend || 0) < 7){ body.innerHTML = '<div class="msg bad">The Apps Script is running older code, so resident attendance isn\'t there yet. Paste in the newest Code.gs, Save, then Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.</div>'; return; }
+  if(!S.settings.attCodeSet){
+    body.innerHTML = `<div class="card section" style="max-width:640px"><h2>Set up resident attendance</h2>
+      <p>CFs check residents in at events on the attendance page. Residents' names are only shown to someone with the <b>attendance code</b>, here and on that page. Pick a code to share with your CFs (at least 6 characters).</p>
+      <div class="row2"><div class="field"><label>Attendance code</label><input type="text" id="newCode" autocomplete="off"></div>
+      <div class="field"><label>Type it again</label><input type="text" id="newCode2" autocomplete="off"></div></div>
+      <button class="btn primary" id="makeCode">Create the code</button></div>`;
+    $('#makeCode').onclick = ev => { const a = $('#newCode').value.trim(), b = $('#newCode2').value.trim();
+      if(a.length < 6) return toast('Use at least 6 characters.', true); if(a !== b) return toast('The two codes don\'t match.', true);
+      guarded(ev.currentTarget, async () => { await api('attSetCode', { newCode: a }); S.settings.attCodeSet = true; await loadPeople(a); toast('Code created'); renderResidents(); }); };
+    return;
+  }
+  if(!S.people){
+    if(attCode() && !S._peopleTried){ S._peopleTried = true; body.innerHTML = '<div class="card empty"><span class="spin"></span> Loading residents…</div>';
+      loadPeople(attCode()).then(() => { if(S.tab === 'residents') renderResidents(); }).catch(err => { LS.set('ep_attcode', ''); toast(err.message, true); if(S.tab === 'residents') renderResidents(); }); return; }
+    body.innerHTML = `<div class="card section" style="max-width:520px"><h2>Enter the attendance code</h2>
+      <p>Residents' names and check-ins need the attendance code. This browser remembers it until you click Lock.</p>
+      <div class="field"><input type="password" id="codeIn" autocomplete="off" placeholder="Attendance code"></div>
+      <button class="btn primary" id="codeGo">Show residents</button></div>`;
+    const go = ev => guarded($('#codeGo'), async () => { await loadPeople($('#codeIn').value.trim()); renderResidents(); });
+    $('#codeGo').onclick = go; $('#codeIn').onkeydown = ev => { if(ev.key === 'Enter') go(); }; $('#codeIn').focus();
+    return;
+  }
+  const P = S.people, today = todayStr();
+  const qEvents = quarterEvents(), qIds = new Set(qEvents.map(e => e.id));
+  const evById = Object.fromEntries(S.events.map(e => [e.id, e]));
+  const visits = {};   // residentId -> [eventIds]
+  P.attendance.forEach(a => { (visits[a.residentId] = visits[a.residentId] || []).push(a.eventId); });
+  const active = P.residents.filter(r => r.active !== 'no');
+  const floors = [...new Set(active.map(r => r.floor).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric:true }));
+  S.resQ = S.resQ || ''; S.resFloor = floors.includes(S.resFloor) ? S.resFloor : ''; S.resShow = S.resShow || 'all';
+  const thisQ = r => (visits[r.id] || []).filter(id => qIds.has(id));
+  const came = active.filter(r => thisQ(r).length);
+  const held = qEvents.filter(e => e.date <= today);
+  const perEvent = held.length ? Math.round(held.reduce((t, e) => t + (S.checkins[e.id] || 0), 0) / held.length) : null;
+  const q = S.resQ.toLowerCase();
+  const list = active.filter(r => (!q || r.name.toLowerCase().includes(q) || String(r.room).toLowerCase().includes(q)) && (!S.resFloor || r.floor === S.resFloor)
+      && (S.resShow === 'all' || (S.resShow === 'came' ? thisQ(r).length : !thisQ(r).length)))
+    .sort((a, b) => S.resSortBy === 'most' ? thisQ(b).length - thisQ(a).length || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
+  const qName = (S.quarters.find(x => x.id === S.quarterId) || {}).name || 'this quarter';
+  body.innerHTML = `
+    <div class="toolbar results-bar">
+      <input type="search" id="resSearch" class="searchbox" placeholder="Search name or room" value="${esc(S.resQ)}">
+      ${floors.length ? `<select id="resFloor" class="small-select"><option value="">All floors</option>${floors.map(f => `<option ${f === S.resFloor ? 'selected' : ''} value="${esc(f)}">Floor ${esc(f)}</option>`).join('')}</select>` : ''}
+      ${[['all', 'Everyone', active.length], ['came', 'Came this quarter', came.length], ['not', 'Hasn\'t come yet', active.length - came.length]].map(([k, l, n]) => `<button class="chip ${S.resShow === k ? 'on' : ''}" data-rs="${k}">${l} <span class="n">${n}</span></button>`).join('')}
+      <div class="acts2">
+        <button class="btn small primary" id="addRes">+ Add residents</button>
+        <a class="btn small" href="${esc(attendanceUrl())}" target="_blank" rel="noopener" title="The page CFs use to check residents in">Attendance page ↗</a>
+        <button class="btn small" id="copyAtt">Copy link</button>
+        <button class="btn small" id="attMore" title="Change the code or lock this browser">⋯</button>
+      </div>
+    </div>
+    <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="stat"><b>${active.length}</b><span>residents on the list</span></div>
+      <div class="stat"><b>${came.length}<span>${active.length ? ' · ' + Math.round(came.length / active.length * 100) + '%' : ''}</span></b><span>came to an event in ${esc(qName)}</span></div>
+      <div class="stat"><b>${perEvent ?? '—'}</b><span>checked in per event, on average</span></div>
+    </div>
+    ${active.length ? `<div class="card restable">
+      <div class="rt-head"><span>Name</span><span>Floor</span><span>Room</span><span><a href="#" id="sortMost">${esc(qName)}${S.resSortBy === 'most' ? ' ▾' : ''}</a></span><span>Last came</span><span></span></div>
+      ${list.map(r => { const v = thisQ(r), all = (visits[r.id] || []).map(id => evById[id]).filter(Boolean).sort(byDate), last = all[all.length - 1];
+        const open = (S.resOpen2 || {})[r.id];
+        return `<div class="rt-row ${open ? 'open' : ''}" data-rid="${esc(r.id)}"><span><b>${esc(r.name)}</b>${/^walk-in/.test(r.added || '') ? ' <span class="pillar" title="' + esc(r.added) + '">walk-in</span>' : ''}</span><span>${esc(r.floor || '')}</span><span>${esc(r.room || '')}</span>
+          <span>${v.length ? `<b>${v.length}</b> event${v.length === 1 ? '' : 's'}` : '<span class="muted">none yet</span>'}</span><span>${last ? esc(fmtDate(last.date)) : '<span class="muted">—</span>'}</span>
+          <span><button class="btn small" data-edit="${esc(r.id)}">Edit</button></span></div>
+          ${open ? `<div class="rt-hist">${all.length ? all.map(e => `<span class="hist"><span class="etype ${typeClass(e)}">${e.type === 'wing' ? 'Wing' : e.type.toUpperCase()}</span> ${esc(fmtDate(e.date))} · ${esc(eventName(e))}</span>`).join('') : '<span class="muted">Hasn\'t been checked in at any event yet.</span>'}</div>` : ''}`; }).join('') || '<div class="empty" style="padding:16px">No one matches.</div>'}
+    </div>` : `<div class="card empty">No residents yet. Click <b>+ Add residents</b> and paste the roster: one person per line, like <code>Maya Lopez, 2, 214</code> (name, floor, room).</div>`}`;
+  const s = $('#resSearch'); s.oninput = () => { S.resQ = s.value; const pos = s.selectionStart; renderResidents(); const n = $('#resSearch'); n.focus(); n.setSelectionRange(pos, pos); };
+  if($('#resFloor')) $('#resFloor').onchange = ev => { S.resFloor = ev.target.value; renderResidents(); };
+  body.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => { S.resShow = b.dataset.rs; renderResidents(); });
+  if($('#sortMost')) $('#sortMost').onclick = ev => { ev.preventDefault(); S.resSortBy = S.resSortBy === 'most' ? '' : 'most'; renderResidents(); };
+  body.querySelectorAll('.rt-row').forEach(row => row.onclick = ev => { if(ev.target.closest('button')) return; S.resOpen2 = S.resOpen2 || {}; S.resOpen2[row.dataset.rid] = !S.resOpen2[row.dataset.rid]; renderResidents(); });
+  body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editResident(P.residents.find(r => r.id === b.dataset.edit)));
+  $('#addRes').onclick = addResidents;
+  $('#copyAtt').onclick = async () => { try{ await navigator.clipboard.writeText(attendanceUrl()); }catch(e){} toast('Copied the attendance page link'); };
+  $('#attMore').onclick = attCodeMenu;
+}
+async function saveResidents(list, msg){
+  const r = await api('attSaveResidents', { attCode: attCode(), residents: list });
+  S.people.residents = r.residents || list; toast(msg); renderResidents();
+}
+// One per line: "Name, Floor, Room" (commas or tabs, so columns copied from a spreadsheet work).
+function parseRoster(text){
+  return text.split(/\r?\n/).map(l => l.split(/\t|,/).map(x => x.trim())).filter(p => p[0] && !/^(name|first name|resident)$/i.test(p[0]))
+    .map(([name, floor = '', room = '']) => ({ name: name.replace(/\s+/g, ' '), floor: floor.replace(/^floor\s*/i, ''), room }));
+}
+function addResidents(){
+  const m = openModal({ title:'Add residents', wide:true, body:`<p class="muted" style="margin-top:0">One person per line: <b>name, floor, room</b>. Floor and room are optional. You can paste columns straight from a spreadsheet.</p>
+      <textarea id="rosterIn" rows="10" style="width:100%;font:inherit" placeholder="Maya Lopez, 2, 214&#10;Ben Ito, 3, 305"></textarea><div id="rosterPrev" class="sub"></div>`,
+    ok:'Add them', onOk: async () => {
+      const add = parseRoster($('#rosterIn').value);
+      const have = new Set(S.people.residents.filter(r => r.active !== 'no').map(r => r.name.toLowerCase()));
+      const fresh = add.filter(r => !have.has(r.name.toLowerCase()));
+      if(!fresh.length){ toast(add.length ? 'They\'re all on the list already.' : 'Paste at least one name.', true); return false; }
+      // Someone taken off the list earlier comes back with their history.
+      const back = new Map(S.people.residents.filter(r => r.active === 'no').map(r => [r.name.toLowerCase(), r]));
+      const list = S.people.residents.map(r => back.has(r.name.toLowerCase()) && fresh.some(f => f.name.toLowerCase() === r.name.toLowerCase()) ? { ...r, active:'' } : r)
+        .concat(fresh.filter(f => !back.has(f.name.toLowerCase())));
+      await saveResidents(list, `Added ${fresh.length} resident${fresh.length === 1 ? '' : 's'}`);
+    } });
+  const t = $('#rosterIn'); t.oninput = () => { const n = parseRoster(t.value).length; $('#rosterPrev').textContent = n ? `${n} name${n === 1 ? '' : 's'} found` : ''; }; t.focus();
+}
+function editResident(r){
+  if(!r) return;
+  openModal({ title:'Edit resident', body:`<div class="field"><label>Name</label><input type="text" id="erName" value="${esc(r.name)}"></div>
+      <div class="row2"><div class="field"><label>Floor or wing</label><input type="text" id="erFloor" value="${esc(r.floor || '')}"></div><div class="field"><label>Room</label><input type="text" id="erRoom" value="${esc(r.room || '')}"></div></div>
+      ${r.added ? `<div class="sub">Added as ${esc(r.added)}</div>` : ''}`,
+    ok:'Save', onOk: async () => {
+      const name = $('#erName').value.trim(); if(!name){ toast('Type a name.', true); return false; }
+      await saveResidents(S.people.residents.map(x => x.id === r.id ? { ...x, name, floor:$('#erFloor').value.trim(), room:$('#erRoom').value.trim() } : x), 'Saved');
+    },
+    danger:'Take off the list', onDanger: async () => { await saveResidents(S.people.residents.filter(x => x.id !== r.id), `${r.name} taken off the list`); } });
+}
+function attCodeMenu(){
+  openModal({ title:'Attendance code', body:`<p style="margin-top:0">CFs type this code on the attendance page. Changing it signs out every CF's browser until they type the new one. Check-ins are kept.</p>
+      <div class="row2"><div class="field"><label>New code</label><input type="text" id="chCode" autocomplete="off"></div><div class="field"><label>Type it again</label><input type="text" id="chCode2" autocomplete="off"></div></div>
+      <div class="sub">Forgot it? In Apps Script, run <code>resetAttendanceCode</code>, then set a new one here.</div>`,
+    ok:'Change the code', onOk: async () => { const a = $('#chCode').value.trim(), b = $('#chCode2').value.trim();
+      if(a.length < 6){ toast('Use at least 6 characters.', true); return false; } if(a !== b){ toast('The two codes don\'t match.', true); return false; }
+      await api('attSetCode', { attCode: attCode(), newCode: a }); LS.set('ep_attcode', a); toast('Code changed. Send your CFs the new one.'); },
+    danger:'Lock this browser', onDanger: () => { LS.set('ep_attcode', ''); S.people = null; S._peopleTried = true; toast('Locked. Residents need the code again here.'); renderResidents(); } });
 }
 function wingPanel(all){
   const wings = all.filter(e => e.type === 'wing'), today = todayStr();
