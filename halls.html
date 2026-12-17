@@ -397,7 +397,7 @@ function renderHalls(){
     : H.status === 'loading' || H.status === 'cached' ? '<span class="muted">Loading…</span>' : '<span style="color:#8f1d12">Couldn\'t reach it</span>';
   $('#app').innerHTML = `
     <div class="card section" id="hallDir"><h2>Hall websites</h2>
-      <p class="sub" style="margin-top:0">Each hall's own site. The <b>staff page</b> is for the ARD and RD. The <b>CF site</b> is where CFs send their program and post-program forms, and the <b>attendance page</b> is where they check residents in (both use the hall's CF code).</p>
+      <p class="sub" style="margin-top:0">Each hall's own site. The <b>staff page</b> is for the ARD and RD. The <b>CF site</b> is where CFs send their program and post-program forms, and the <b>attendance page</b> is where they check residents in (it needs the hall's CF code).</p>
       <div class="hgrid">${S.halls.map(H => H.cfg.site ? `<div class="htile"><div class="htop">${hallTag(H)} ${short(H)}</div>
         <div class="hbtns"><a class="btn small primary" href="${esc(H.cfg.site)}" target="_blank" rel="noopener">Staff page ↗</a>
           <a class="btn small" href="${esc(cfOf(H.cfg.site))}" target="_blank" rel="noopener">CF site ↗</a>

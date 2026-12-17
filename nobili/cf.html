@@ -73,6 +73,7 @@
   .msg{font-size:14px;padding:10px 12px;border-radius:10px;background:#f0d6d2;color:#8f1d12}
   .msg.ok{background:#d3e6d8;color:#1d5a32}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .demo{background:#f1e2c6;color:#7a4a06;font-size:14px;padding:9px 24px;text-align:center}
   .lockwrap{max-width:440px;margin:40px auto;padding:0 16px}
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:92vw;z-index:20}
   .toast.bad{background:#8f1d12}
@@ -96,13 +97,13 @@
   <h1><small id="hall">&nbsp;</small>CF site</h1>
   <nav id="nav"></nav>
   <label class="me" id="meBox" style="display:none">You are <select id="me"></select></label>
-  <button class="hbtn" id="lock" style="display:none">Lock</button>
 </div></header>
+<div class="demo" id="demoNote" style="display:none">This hall's CF site isn't connected to its Google Sheet yet, so this is a demo with sample events. Nothing you send is saved.</div>
 <div id="app"><div class="lockwrap"><div class="card"><span class="spin"></span> Loading…</div></div></div>
 <script>
 /* The CF site: CFs send the program form (with their poster) and the post-program form here instead of Google Forms.
    Answers go to the same Google Sheet as the staff page (admin.html), which shows them like form responses.
-   It uses the same code as the attendance page (attendance.html). */
+   It's open to anyone with the link (no code); the attendance page (attendance.html) keeps its code. */
 const HALL_NAME = 'Nobili Hall';   // this hall's name; each hall has its own copy of this page in its own folder
 const API_URL = '';   // ← paste this hall's Apps Script web app link here (the same one as in admin.html), between the quotes (it ends in /exec)
 const KINDS = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday', wing:'Wing social' };
@@ -124,7 +125,7 @@ function toast(msg, bad){ let t = $('.toast'); if(!t){ t = document.createElemen
 
 async function api(action, payload = {}){
   if(!API_URL) return demoApi(action, payload);
-  const body = JSON.stringify({ action, attCode: LS.get('ep_attcode_cf', ''), ...payload });
+  const body = JSON.stringify({ action, ...payload });
   const send = () => fetch(API_URL, { method:'POST', body });
   let res;
   // Google sometimes never answers a request; loading is safe to ask twice.
@@ -135,16 +136,11 @@ async function api(action, payload = {}){
   return d;
 }
 
-function lockScreen(err){
-  $('#lock').style.display = 'none'; $('#meBox').style.display = 'none'; $('#nav').innerHTML = '';
-  $('#app').innerHTML = `<div class="lockwrap"><div class="card"><h2 style="margin:0 0 6px;font-size:20px">Enter the CF code</h2>
-    <p class="sub" style="margin:0 0 12px">It's the same code as the attendance page. Your ARD has it, and this device remembers it.</p>
-    ${!API_URL ? `<div class="msg" style="margin:0 0 12px;background:#f1e2c6;color:#7a4a06">This hall's CF site isn't connected to its Google Sheet yet, so this is a demo with sample events. The demo code is <b>demo123</b>.</div>` : ''}
-    <input class="in2" type="password" id="code" autocomplete="off" placeholder="CF code" autofocus>
-    <button class="btn primary" id="go" style="width:100%;margin-top:10px">Open the CF site</button>${err ? `<div class="msg" style="margin-top:10px">${esc(err)}</div>` : ''}</div></div>`;
-  const go = async () => { const c = $('#code').value.trim(); if(!c) return; LS.set('ep_attcode_cf', c); $('#go').disabled = true; $('#go').innerHTML = '<span class="spin"></span>';
-    try{ await load(); }catch(e){ LS.set('ep_attcode_cf', ''); lockScreen(e.message); } };
-  $('#go').onclick = go; $('#code').onkeydown = e => { if(e.key === 'Enter') go(); };
+function errorScreen(err){
+  $('#meBox').style.display = 'none';
+  $('#app').innerHTML = `<div class="lockwrap"><div class="card"><h2 style="margin:0 0 6px;font-size:20px">Couldn't load the CF site</h2>
+    <div class="msg" style="margin:8px 0 12px">${esc(err)}</div><button class="btn primary" id="retry" style="width:100%">Try again</button></div></div>`;
+  $('#retry').onclick = () => { $('#app').innerHTML = '<div class="lockwrap"><div class="card"><span class="spin"></span> Loading…</div></div>'; load().catch(e => errorScreen(e.message)); };
 }
 
 async function load(){
@@ -172,7 +168,7 @@ function wingBudgetFor(n){ return (S.data.wingBudget || 50) * Math.max(1, n); }
 /* ---------- page ---------- */
 function render(){
   const d = S.data; if(!d) return;
-  $('#lock').style.display = ''; $('#meBox').style.display = '';
+  $('#meBox').style.display = '';
   $('#me').innerHTML = `<option value="">Pick your name</option>` + d.cfs.map(n => `<option ${n === S.me ? 'selected' : ''}>${esc(n)}</option>`).join('');
   $('#me').classList.toggle('need', !S.me);
   $('#nav').innerHTML = `<button data-tab="program" class="${S.tab === 'program' ? 'on' : ''}">Program form</button>
@@ -439,7 +435,6 @@ async function sendPost(e){
 }
 
 window.addEventListener('beforeunload', saveDraft);
-$('#lock').onclick = () => { saveDraft(); LS.set('ep_attcode_cf', ''); S.data = null; lockScreen(); };
 
 /* ---------- demo mode (no API_URL): sample events, kept in this browser ---------- */
 function demoState(){
@@ -460,7 +455,6 @@ function demoState(){
   LS.set('cf_demo', d); return d;
 }
 function demoApi(action, p){
-  if(LS.get('ep_attcode_cf', '') !== 'demo123') return Promise.reject(new Error('That code isn\'t right. In this demo it\'s demo123.'));
   const d = demoState();
   const wait = v => new Promise(r => setTimeout(() => r({ ok:true, ...v }), 350));
   if(action === 'cfLoad'){ d.today = todayStr(); return wait(JSON.parse(JSON.stringify(d))); }
@@ -484,8 +478,8 @@ function demoApi(action, p){
 }
 
 $('#hall').textContent = HALL_NAME; document.title = HALL_NAME + ' · CF site';
-if(LS.get('ep_attcode_cf', '')) load().catch(e => { if(/code/i.test(e.message)) LS.set('ep_attcode_cf', ''); lockScreen(e.message); });
-else lockScreen();
+if(!API_URL) $('#demoNote').style.display = '';
+load().catch(e => errorScreen(e.message));
 </script>
 </body>
 </html>

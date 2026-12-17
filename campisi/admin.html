@@ -1595,7 +1595,7 @@ function renderResidents(){
         <button class="btn small primary" id="upRoster" title="A CSV from the housing system: Name First, Name Last, Room, Email">⬆ Upload roster</button>
         <button class="btn small" id="addRes">+ Add</button>
         <a class="btn small" href="${esc(attendanceUrl())}" target="_blank" rel="noopener" title="The page CFs use to check residents in">Attendance page ↗</a>
-        <a class="btn small" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener" title="Where CFs send their program and post-program forms (same code)">CF site ↗</a>
+        <a class="btn small" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener" title="Where CFs send their program and post-program forms (no code needed)">CF site ↗</a>
         <button class="btn small" id="copyAtt">Copy link</button>
         <button class="btn small" id="attMore" title="Change the code or lock this browser">⋯</button>
       </div>
@@ -2175,7 +2175,7 @@ function renderSettings(){
   <div class="card section" id="cfCard"><h2>CF site</h2>
     <div class="linkrow"><a class="btn small primary" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener">Open the CF site ↗</a><button class="btn small" id="copyCf">Copy link</button>
       ${st.formLink === cfSiteUrl() ? '' : '<button class="btn small" id="useCf" title="Reminder emails link CFs to this">Use it in reminder emails</button>'}</div>
-    <p>CFs send the program form (with their poster) and the post-program form on the CF site, so you don't need Google Forms. What they send shows on the Schedule, Shopping and Results tabs. They open it with the same code as the attendance page${st.attCodeSet ? '' : ' (<b>set one first</b> in the Residents tab)'}.</p>
+    <p>CFs send the program form (with their poster) and the post-program form on the CF site, so you don't need Google Forms. What they send shows on the Schedule, Shopping and Results tabs. Anyone with the link can open it, no code needed (the attendance page keeps its code).</p>
     ${!S.demo && (S.backend||0) < 9 ? '<div class="msg bad">The Apps Script is running older code, so the CF site can\'t save forms yet. Paste in the newest Code.gs and deploy a new version.</div>' : ''}
     <div class="hint">The Google Form settings below still work if some CFs keep using the forms. Leave them blank if everyone uses the CF site.</div></div>
 
