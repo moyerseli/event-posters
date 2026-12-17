@@ -262,6 +262,52 @@
     .hol{grid-template-columns:1fr 1fr}
   }
   @media print{ header.top,nav.tabs,.subtabs,.toolbar,.acts,.rowbtns,.banner{display:none!important} .ev{break-inside:avoid;box-shadow:none} }
+
+  /* ============ The look: Slate colors (soft gray) + timeline Schedule ============ */
+  :root{--bg:#dde0e4;--card:#eaecef;--ink:#1f2328;--muted:#59606a;--line:#c9ced5;--brand:#7a1f2b;--brand-ink:#fff;
+    --ok:#1a7f4b;--ok-bg:#d3e9dc;--warn:#8a5200;--warn-bg:#efe2c6;--mnd:#a3401b;--mnd-bg:#ecd8cf;--ww:#0f6b62;--ww-bg:#cce4e0;--other:#454aa0;--other-bg:#d9daf0;
+    --card2:#e2e5e9;--input:#f3f4f6;--shadow:0 1px 2px rgba(0,0,0,.06);}
+  header.top{background:#4f1720}
+  nav.tabs button:hover,nav.tabs button.on{background:var(--card)}
+  .btn,.chip,.stat,.modal,.nowbar,.weeks label,.checks label,.hist,.searchbox,.small-select,.unrow select,.pcol select,.shoptable select{background:var(--card);color:var(--ink);border-color:var(--line)}
+  .btn:hover{border-color:var(--muted)} a.btn{color:var(--ink)}
+  .btn.primary,a.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.ghost{background:transparent;border-color:transparent} .btn.danger{color:#b42318}
+  .chip{color:var(--muted)} .chip.on,.yourcall .btn.on,.weeks label.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  .checks label.on{background:var(--card2);border-color:var(--brand)}
+  input[type=text],input[type=email],input[type=date],input[type=url],input[type=password],input[type=search],input[type=number],select,textarea,.yourcall .note{background:var(--input);color:var(--ink);border-color:var(--line)}
+  .subtabs{background:var(--card2)} .subtabs button.on{background:var(--card);color:var(--ink)}
+  .said-one,.supbox,.preview,.rt-row:hover,.rt-row.open,.rt-hist,.cf,.skipped,.rate.none{background:var(--card2)}
+  .cf.noemail{background:var(--warn-bg);color:var(--warn)}
+  .shoptable td{border-top-color:var(--line)} .modal header,.modal footer{border-color:var(--line)}
+  .banner{background:var(--warn-bg);color:var(--warn);border-color:var(--line)}
+  .msg.ok,.rate.worked{background:var(--ok-bg);color:var(--ok)} .msg.bad,.rate.didnt{background:#f0d6d2;color:#8f1d12}
+  .msg.info,.pillar{background:#d6dde6;color:#2c3e57} .rate.mixed{background:var(--warn-bg);color:var(--warn)}
+  .etype.wing,.groupbadge{background:#ddd2ec;color:#5b2d8e;border-color:transparent}
+  .tick.no{border-color:var(--line)} .status.no{color:var(--muted)}
+  .thisweek{background:var(--brand)} .ev.now{border-color:var(--brand);box-shadow:0 0 0 2px #e8cdd1}
+  .nowbar .dot{box-shadow:0 0 0 4px #e8cdd1}
+  .store.walmart{background:#d6e3f2;color:#0b5cad} .store.amazon{background:var(--warn-bg);color:var(--warn)}
+  .ev.flash{outline-color:#f0b429}
+  /* Schedule as a timeline: dates down a line on the left, wing checklist as a strip of names on top */
+  .schedgrid{grid-template-columns:1fr!important}
+  .wingpanel{order:-1;position:static!important;padding:12px 16px}
+  .wingpanel h3{display:inline;margin-right:10px} .wingpanel > .sub{display:inline} .wingpanel > .sub:last-child{display:none}
+  .winglist{display:flex!important;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .wingrow{border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 6px;align-items:center;border-top:1px solid var(--line)}
+  .wingrow .ws{display:none} .wingrow .tick{margin:0}
+  .events{position:relative;padding-left:150px;gap:14px}
+  .events::before{content:'';position:absolute;left:126px;top:8px;bottom:8px;width:2px;background:var(--line)}
+  .events .ev{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto}
+  .events .ev .date{position:absolute;left:-150px;top:16px;width:110px;text-align:right}
+  .events .ev::before{content:'';position:absolute;left:-30px;top:20px;width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--brand)}
+  .events .ev.past::before{background:var(--brand)}
+  .events .ev .emeta{font-size:12px} .events .ev .pfile{display:none}
+  .events > .card.empty{margin-left:0}
+  @media (max-width:900px){
+    .events{padding-left:0} .events::before,.events .ev::before{display:none}
+    .events .ev{grid-template-columns:1fr 1fr} .events .ev .date{position:static;width:auto;text-align:left}
+  }
 </style>
 </head>
 <body>
@@ -1730,7 +1776,7 @@ function wingPanel(all){
   return `<aside class="card wingpanel" aria-label="Wing social checklist"><h3>Wing socials</h3>
     ${!S.demo && (S.backend||0) < 5 ? '<div class="msg bad" style="margin:0 0 8px">The Apps Script is running older code, so wing socials from the form don\'t show yet. Paste in the newest Code.gs, Save, then Deploy → Manage deployments → ✏️ → New version.</div>' : ''}
     <div class="sub">${done} of ${rows.length} CFs have sent the form or held one${wingBudget() ? ` · $${wingBudget()} per CF` : ' · budget not set yet'}</div>
-    <div class="winglist">${rows.map(r => `<div class="wingrow ${r.id ? 'linked' : ''}" ${r.id ? `data-wing="${esc(r.id)}" title="Show this wing social"` : ''}><span class="tick ${r.ok ? 'yes' : 'no'}">✓</span><div><div class="wn">${esc(r.n)}</div><div class="ws">${esc(r.text)}</div></div></div>`).join('')}</div>
+    <div class="winglist">${rows.map(r => `<div class="wingrow ${r.id ? 'linked' : ''}" title="${esc(r.n + ': ' + r.text + (r.id ? ' (click to show it)' : ''))}" ${r.id ? `data-wing="${esc(r.id)}"` : ''}><span class="tick ${r.ok ? 'yes' : 'no'}">✓</span><div><div class="wn">${esc(r.n)}</div><div class="ws">${esc(r.text)}</div></div></div>`).join('')}</div>
     <div class="sub" style="margin-top:8px">CFs pick “Wing Social” and their own date in the program form. Naming other CFs as collaborators pools their money into one group wing social.</div></aside>`;
 }
 function quarterEvents(){ return S.events.filter(e => e.quarterId === S.quarterId).sort(byDate); }
@@ -1794,7 +1840,7 @@ function evCard(e){
       <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
       ${!pd && f.posterFile && f.posterFile.id !== e.formPosterId ? `<div class="sub" style="color:#b45309">The form has a poster, but the site couldn't open the file.</div>` : ''}
       ${pd && e.posterFrom === 'form' && !e.posterMime ? `<div class="sub" style="color:#b45309">Can't be opened by the site yet, so it won't be in the printable PDF. See the note at the top.</div>` : ''}
-      ${pd ? `<div class="sub">${e.posterFrom === 'form' ? 'From the form' + (e.posterBy ? ' ('+esc(e.posterBy)+')' : '') + ' · ' : (e.posterBy ? 'From '+esc(e.posterBy)+' · ' : '')}${esc(e.posterName||'')}</div>` : ''}
+      ${pd ? `<div class="sub pfile">${e.posterFrom === 'form' ? 'From the form' + (e.posterBy ? ' ('+esc(e.posterBy)+')' : '') + ' · ' : (e.posterBy ? 'From '+esc(e.posterBy)+' · ' : '')}${esc(e.posterName||'')}</div>` : ''}
       <div class="rowbtns">${pd ? `<button class="btn small" data-act="view">View</button><button class="btn small" data-act="upload">Replace</button><button class="btn small ghost danger" data-act="rmposter">Remove</button>` : `<button class="btn small" data-act="upload">Upload poster</button>`}</div></div>
     <div class="info"><div class="lbl">Program form</div>
       <div class="status ${fd?'yes':'no'}"><span class="tick ${fd?'yes':'no'}">✓</span>${fd ? (e.formManual==='yes' && !(f.responses||[]).length ? 'Marked received' : 'Submitted') : 'Not yet'}</div>

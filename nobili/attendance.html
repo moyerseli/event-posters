@@ -7,11 +7,11 @@
 <title>Event Attendance</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237a1f2b'/%3E%3Cpath d='M18 33l9 9 19-20' fill='none' stroke='white' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-  :root{ --bg:#f5f3ee; --card:#fff; --ink:#1f2328; --muted:#646a73; --line:#e3e0d8; --brand:#7a1f2b; --ok:#1a7f4b; --ok-bg:#e5f4ec; --radius:12px }
+  :root{ --bg:#dde0e4; --card:#eaecef; --ink:#1f2328; --muted:#59606a; --line:#c9ced5; --brand:#7a1f2b; --ok:#1a7f4b; --ok-bg:#d3e9dc; --radius:12px; --input:#f3f4f6 }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
   button,input,select{font:inherit;color:inherit}
-  header{background:var(--brand);color:#fff;padding:14px 16px calc(14px) 16px}
+  header{background:#4f1720;color:#fff;padding:14px 16px calc(14px) 16px}
   header .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
   header h1{margin:0;font-size:19px;font-weight:700;flex:1}
   header h1 small{display:block;font-size:11px;font-weight:500;opacity:.8;letter-spacing:.5px;text-transform:uppercase}
@@ -51,6 +51,10 @@
   .toast.bad{background:#8f1d12}
   .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
   @keyframes sp{to{transform:rotate(360deg)}}
+  /* Slate colors (soft gray), same as the staff page */
+  input[type=text],input[type=password],input[type=search],select{background:var(--input);border-color:var(--line)}
+  .btn,.chip,.list{background:var(--card)} .btn.primary{background:var(--brand);color:#fff}
+  .chip.on{background:var(--ink);color:var(--bg)} .person.here{background:var(--ok-bg)} .msg{background:#f0d6d2}
 </style>
 </head>
 <body>
@@ -60,7 +64,7 @@
 /* CFs check residents in at events. Check-ins go to the same Google Sheet as the Event Posters staff page
    (Residents tab and Results tab there). Residents' names only load with the attendance code. */
 const HALL_NAME = 'Nobili Hall';   // this hall's name; each hall has its own copy of this page in its own folder
-const API_URL = '';   // ← paste this hall's Apps Script web app link here, between the quotes (the same one as in admin.html)
+const API_URL = '';   // ← paste this hall's Apps Script web app link here (the same one as in admin.html), between the quotes (it ends in /exec)
 const KINDS = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday', wing:'Wing Social' };
 const LS = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 const $ = s => document.querySelector(s);
