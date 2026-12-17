@@ -1420,7 +1420,8 @@ function renderResults(){
   if(S.resPillar && !pillars.includes(S.resPillar)) S.resPillar = '';
   const kinds = [['mnd', 'MND'], ['ww', 'WW'], ['wing', 'Wing']].filter(([k]) => evs.some(x => x.e.type === k));
   const count = f => evs.filter(f).length;
-  const filters = [['all', 'All', () => true], ...kinds.map(([k, l]) => [k, l, x => x.e.type === k]),
+  if(['mnd', 'ww', 'wing'].includes(S.resFilter)) S.resFilter = 'all';
+  const filters = [['all', 'All', () => true],
     ['worked', '✓ Worked', x => x.rt.rating === 'worked'], ['mixed', '~ Mixed', x => x.rt.rating === 'mixed'], ['didnt', '✗ Didn\'t', x => x.rt.rating === 'didnt'],
     ['noform', 'No form yet', x => !x.r.rs.length]];
   const ff = (filters.find(f => f[0] === S.resFilter) || filters[0])[2];
@@ -1791,34 +1792,30 @@ function renderSchedule(){
   }
   const all = quarterEvents();
   const types = Object.entries(CONFIG.EVENT_TYPES);
-  const filtered = all.filter(e => S.filter === 'all' || (S.filter === 'missing' ? !(posterDone(e) && formDone(e)) : e.type === S.filter));
+  const filtered = all;
   const pc = all.filter(posterDone).length, fc = all.filter(formDone).length;
-  const gen = generate(q), skipped = gen.skipped.filter(s => S.filter === 'all' || S.filter === s.type);
+  const gen = generate(q), skipped = gen.skipped;
   const breakLines = gen.breaks.map(b => `No events ${fmtDate(b.date)} – ${fmtDate(b.end)} (${esc(b.why)}, not a numbered week)`);
   const now = quarterNow(q);
   body.innerHTML = `
     <div class="toolbar">
-      ${[['all','All',all.length,'Every event']].concat(types.map(([k,t]) => [k, t.short, all.filter(e=>e.type===k).length, t.name]), [['wing','Wing',all.filter(e=>e.type==='wing').length,'Wing socials'], ['missing','Missing',all.filter(e=>!(posterDone(e)&&formDone(e))).length,'Missing a poster or form']])
-        .map(([k,l,n,tip]) => `<button class="chip ${S.filter===k?'on':''}" data-f="${k}" title="${esc(tip)}">${esc(l)} <span class="n">${n}</span></button>`).join('')}
       <div class="progress"><span>Posters <b class="count">${pc}/${all.length}</b></span><span>Forms <b class="count">${fc}/${all.length}</b></span></div>
       <div class="acts2">
         <button class="btn small primary" id="pdfBtn" title="Printable PDF of this quarter's posters">⬇ Print posters</button>
-        ${isAdmin() ? `<button class="btn small" id="remindAll" title="Email CFs who are missing a poster or form">✉ Remind all</button><button class="btn small" id="addEv">+ Event</button>` : ''}
+        ${isAdmin() ? `<button class="btn small" id="addEv">+ Event</button>` : ''}
         ${(S.posterFolders||{})[q.id] ? `<a class="btn small" href="${esc(S.posterFolders[q.id])}" target="_blank" rel="noopener" title="${esc(q.name)} posters in Google Drive">📁 Drive</a>` : ''}
       </div>
     </div>
     <div id="pdfMsg"></div>
     <div class="schedgrid"><div>
-    <div class="events">${filtered.map(evCard).join('') || `<div class="card empty">${S.filter==='wing' ? 'No wing socials yet. They show up here when CFs pick “Wing Social” in the program form.' : `Nothing here${S.filter==='missing' ? ' — every event has its poster and form in' : ''}.`}</div>`}</div>
+    <div class="events">${filtered.map(evCard).join('') || '<div class="card empty">No events yet this quarter.</div>'}</div>
     ${skipped.length || breakLines.length ? `<div class="skipped" style="margin-top:10px">${[...breakLines, ...skipped.map(s => `No ${esc(CONFIG.EVENT_TYPES[s.type].name)} in week ${s.week} (${fmtDate(s.date)}: ${esc(s.why)})`)].join('<br>')}</div>` : ''}
     </div>${wingPanel(all)}</div>`;
-  body.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.filter = b.dataset.f; renderSchedule(); });
   body.querySelectorAll('[data-wing]').forEach(r => r.onclick = () => {
-    if(S.filter !== 'all' && S.filter !== 'wing'){ S.filter = 'all'; renderSchedule(); }
     const el = document.getElementById('ev-' + r.dataset.wing); if(el){ el.scrollIntoView({ block:'center', behavior:'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2500); }
   });
   $('#pdfBtn').onclick = () => makePdf(all);
-  if(isAdmin()){ $('#remindAll').onclick = () => remindMissing(all); $('#addEv').onclick = () => openEvent(null); }
+  if(isAdmin()){ $('#addEv').onclick = () => openEvent(null); }
   body.querySelectorAll('.ev').forEach(card => wireCard(card));
   // Jump to this week's events the first time a current quarter is shown.
   if(now.state === 'during' && !S._scrolled && !new URLSearchParams(location.search).get('event')){
