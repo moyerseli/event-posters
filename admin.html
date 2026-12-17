@@ -266,7 +266,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <h1><small id="hallName">Finn Hall</small>Event Posters · Staff</h1>
+  <h1><small id="hallName">&nbsp;</small>Event Posters · Staff</h1>
   <div class="spacer"></div>
   <a class="hdrlink" id="formHdrLink" href="#" target="_blank" rel="noopener" style="display:none">Program form ↗</a>
   <select id="quarterSel" aria-label="Quarter"></select>
@@ -280,6 +280,9 @@
    SETTINGS — edit these in the code
    ============================================================ */
 const CONFIG = {
+  // This hall's name. Each hall has its own copy of this page (in its own folder) and its own Google Sheet.
+  HALL_NAME: 'Finn Hall',
+
   // Paste your Apps Script web app URL here (ends in /exec). Leave blank to run in demo mode.
   // It can also be set from the Settings tab, which saves it in that browser only.
   API_URL: 'https://script.google.com/macros/s/AKfycbyh2D_Jy_sRUR12eg9C1PvsBpwruIS4hiVBFz8NopGtC9M1JWGZhcMd26_Coni3jnaqJA/exec',
@@ -569,7 +572,7 @@ async function api(action, payload = {}, opts = {}){
 }
 
 function demoState(){
-  return LS.get('ep_demo', null) || { quarters:[], events:[], cfs:[], settings:{ hallName:'Finn Hall', reminderDays:'7,3,1', senderName:'Finn Hall Events' } };
+  return LS.get('ep_demo', null) || { quarters:[], events:[], cfs:[], settings:{ hallName:CONFIG.HALL_NAME, reminderDays:'7,3,1', senderName:CONFIG.HALL_NAME + ' Events' } };
 }
 function demoSave(s){ LS.set('ep_demo', s); }
 async function demoApi(action, p){
@@ -649,7 +652,7 @@ async function demoApi(action, p){
       if(action === 'attLoad'){ const t = todayStr(), from = addDays(t, -21), to = addDays(t, 21);
         const evs = s.events.filter(e => e.date >= from && e.date <= to).map(e => ({ id:e.id, type:e.type, title:e.title || '', kind: e.type === 'wing' ? 'Wing Social' : (CONFIG.EVENT_TYPES[e.type] || {}).name || 'Event', date:e.date, time:e.time, cfs:e.cfs || [] }));
         const ids = new Set(evs.map(e => e.id));
-        return ok({ today:t, hallName:s.settings.hallName || 'Finn Hall', events:evs, cfs:s.cfs.map(c => c.name), residents:A.residents.filter(r => r.active !== 'no').map(({ id, name, floor, room }) => ({ id, name, floor, room })), attendance:A.attendance.filter(a => ids.has(a.eventId)) }); }
+        return ok({ today:t, hallName:s.settings.hallName || CONFIG.HALL_NAME, events:evs, cfs:s.cfs.map(c => c.name), residents:A.residents.filter(r => r.active !== 'no').map(({ id, name, floor, room }) => ({ id, name, floor, room })), attendance:A.attendance.filter(a => ids.has(a.eventId)) }); }
       // attMark
       let id = p.residentId, added = null;
       if(!id){ const name = String(p.name||'').replace(/\s+/g, ' ').trim(); if(!name) throw new Error('Type the person\'s name.');
@@ -691,6 +694,8 @@ function demoPost(s){
   return out;
 }
 function posterFields(e){ if(!e) return {}; const { posterId, posterName, posterMime, posterAt, posterBy, lastReminder, posterShared } = e; return { posterId, posterName, posterMime, posterAt, posterBy, lastReminder, posterShared }; }
+// Short hall name for messages: "Finn Hall" → Finn, "Casa Italiana" → Casa.
+function hallShort(){ return String((typeof S !== 'undefined' && S.settings && S.settings.hallName) || CONFIG.HALL_NAME).replace(/\b(Residence\s+)?Hall\b/i, '').trim().split(/\s+/)[0] || 'this hall'; }
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Wing socials aren't on the weekly schedule: each CF (or a group pooling money) picks a date in the program form.
 const WING = { name:'Wing Social', short:'Wing', time:'', budget:50 };   // budget per CF; Settings can change it
@@ -1027,8 +1032,8 @@ async function load(prefetched){
 }
 
 function render(){
-  $('#hallName').textContent = S.settings.hallName || 'Finn Hall';
-  document.title = `${S.settings.hallName || 'Finn Hall'} · Event Posters (Staff)`;
+  $('#hallName').textContent = S.settings.hallName || CONFIG.HALL_NAME;
+  document.title = `${S.settings.hallName || CONFIG.HALL_NAME} · Event Posters (Staff)`;
   const qs = [...S.quarters].sort((a,b)=>a.start.localeCompare(b.start));
   $('#quarterSel').innerHTML = qs.length ? qs.map(q => `<option value="${esc(q.id)}" ${q.id===S.quarterId?'selected':''}>${esc(q.name)}</option>`).join('') : '<option>No quarters yet</option>';
   $('#quarterSel').onchange = e => { S.quarterId = e.target.value; LS.set('ep_quarter', S.quarterId); render(); };
@@ -1249,7 +1254,7 @@ function walmartListHtml(chosen){
     <td><b>${esc(r.it.name)}</b><div class="prod">${esc(r.p.title)}</div></td><td class="num">${r.buy}</td><td class="num">${money(r.p.price * r.buy)}</td>
     <td class="for">${esc(fmtDate(r.e.date))} ${esc(typeInfo(r.e).short)}</td></tr>`;
   const withAisle = rows.filter(r => r.aisle), noAisle = rows.filter(r => !r.aisle);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Walmart list · ${esc(S.settings.hallName || 'Finn Hall')}</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Walmart list · ${esc(S.settings.hallName || CONFIG.HALL_NAME)}</title><style>
     body{font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111;margin:24px}
     h1{font-size:20px;margin:0}.meta{color:#555;margin:4px 0 14px}
     table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#555;border-bottom:2px solid #111;padding:5px 6px}
@@ -1259,7 +1264,7 @@ function walmartListHtml(chosen){
     .tot{text-align:right;font-weight:700;font-size:15px;margin-top:10px}tr{page-break-inside:avoid}
     @media print{body{margin:10mm}}</style></head><body>
     <h1>Walmart list · ${esc(storeName)}</h1>
-    <div class="meta">${esc(S.settings.hallName || 'Finn Hall')} · printed ${esc(fmtDate(todayStr()))} · for ${chosen.map(x => esc(fmtDate(x.e.date) + ' ' + typeInfo(x.e).short)).join(', ')} · ${rows.length} item${rows.length===1?'':'s'}${withAisle.length ? ' · sorted by aisle' : ''}</div>
+    <div class="meta">${esc(S.settings.hallName || CONFIG.HALL_NAME)} · printed ${esc(fmtDate(todayStr()))} · for ${chosen.map(x => esc(fmtDate(x.e.date) + ' ' + typeInfo(x.e).short)).join(', ')} · ${rows.length} item${rows.length===1?'':'s'}${withAisle.length ? ' · sorted by aisle' : ''}</div>
     <table><thead><tr><th></th><th>Aisle</th><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th>For</th></tr></thead><tbody>${withAisle.map(tr).join('')}</tbody></table>
     ${noAisle.length ? `${withAisle.length ? '<h2>No aisle listed (ask, or check the Walmart app)</h2>' : ''}<table>${withAisle.length ? '' : '<thead><tr><th></th><th>Aisle</th><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th>For</th></tr></thead>'}<tbody>${noAisle.map(tr).join('')}</tbody></table>` : ''}
     <div class="tot">Estimated total ${money(total)}</div></body></html>`;
@@ -1411,7 +1416,7 @@ function renderResults(){
     ${un.length ? `<div class="card section unmatched"><h2>Couldn't match ${un.length} response${un.length === 1 ? '' : 's'} to an event</h2>
       <p class="muted">Usually the name isn't on the CF list or the date doesn't match an event. Pick the right event and it moves there.</p>
       ${un.map(unmatchedRow).join('')}</div>` : ''}
-    ${S.post && (S.post.otherHall || S.post.hidden) ? `<div class="sub" style="margin-top:10px">${S.post.otherHall ? `${S.post.otherHall} response${S.post.otherHall === 1 ? '' : 's'} from other halls skipped. ` : ''}${S.post.hidden ? `${S.post.hidden} hidden as not a Finn event.` : ''}</div>` : ''}`;
+    ${S.post && (S.post.otherHall || S.post.hidden) ? `<div class="sub" style="margin-top:10px">${S.post.otherHall ? `${S.post.otherHall} response${S.post.otherHall === 1 ? '' : 's'} from other halls skipped. ` : ''}${S.post.hidden ? `${S.post.hidden} hidden as not a ${esc(hallShort())} event.` : ''}</div>` : ''}`;
   body.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { S.resFilter = b.dataset.rf; renderResults(); });
   body.querySelectorAll('[data-tab]').forEach(b => b.onclick = ev => { ev.preventDefault(); S.tab = b.dataset.tab; render(); });
   if($('#resSort')) $('#resSort').onchange = ev => { S.resSort = ev.target.value; renderResults(); };
@@ -1458,7 +1463,7 @@ function unmatchedRow(x){
   const near = S.events.filter(e => e.date && (!x.date || Math.abs(daysBetween(e.date, x.date)) <= 10))
     .sort((a, b) => x.date ? Math.abs(daysBetween(a.date, x.date)) - Math.abs(daysBetween(b.date, x.date)) : byDate(a, b)).slice(0, 25);
   return `<div class="unrow"><div><b>${esc(x.name || 'No name')}</b> <span class="muted">· ${esc(x.dateText || x.date || 'no date')}${x.pillar ? ' · ' + esc(x.pillar) : ''}${x.answers.attended ? ' · ' + esc(x.answers.attended) + ' came' : ''}${x.at ? ' · sent ' + esc(x.at) : ''}</span></div>
-    <select data-link="${esc(x.key)}"><option value="">Pick its event…</option>${near.map(e => `<option value="${esc(e.id)}">${esc(fmtDate(e.date) + ' · ' + eventName(e) + (e.cfs.length ? ' (' + e.cfs.join(', ') + ')' : ''))}</option>`).join('')}<option value="-">Not a Finn event (hide it)</option></select></div>`;
+    <select data-link="${esc(x.key)}"><option value="">Pick its event…</option>${near.map(e => `<option value="${esc(e.id)}">${esc(fmtDate(e.date) + ' · ' + eventName(e) + (e.cfs.length ? ' (' + e.cfs.join(', ') + ')' : ''))}</option>`).join('')}<option value="-">Not a ${esc(hallShort())} event (hide it)</option></select></div>`;
 }
 // Saves a rating or note right away on the page, then in the sheet.
 function saveReview(id, change){
@@ -1734,7 +1739,7 @@ function renderSchedule(){
   const q = S.quarters.find(x => x.id === S.quarterId);
   if(!q){
     body.innerHTML = `<div class="card empty"><h3>No quarters yet</h3><p>Add a quarter to build its event schedule.</p>
-      ${isAdmin() ? `<button class="btn primary" id="starter">Load starter schedule (Winter 2027 + 12 CFs)</button> <button class="btn" id="addQ">+ Add a quarter</button>` : '<p>Ask your admin to set up the schedule.</p>'}</div>`;
+      ${isAdmin() ? `<button class="btn primary" id="starter">Load starter schedule (Winter 2027${CONFIG.STARTER.cfs.length ? ' + ' + CONFIG.STARTER.cfs.length + ' CFs' : ''})</button> <button class="btn" id="addQ">+ Add a quarter</button>` : '<p>Ask your admin to set up the schedule.</p>'}</div>`;
     if(isAdmin()){ $('#starter').onclick = loadStarter; $('#addQ').onclick = () => openQuarter(); }
     return;
   }
@@ -2140,8 +2145,8 @@ function renderSettings(){
     <div class="field"><label>Post-program form link</label><input type="url" id="sPostLink" value="${esc(st.postFormLink||'')}" placeholder="https://forms.gle/…"></div>
     <div class="field"><label>Responses sheet link</label><input type="url" id="sPostSheet" value="${esc(st.postSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit">
       <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
-    <div class="field"><label>Only count responses from this hall</label><input type="text" id="sPostHall" value="${esc(st.postHall||'')}" placeholder="Finn">
-      <div class="hint">Compared with the form's hall answer. Blank means Finn. Type - to count every hall.</div></div>
+    <div class="field"><label>Only count responses from this hall</label><input type="text" id="sPostHall" value="${esc(st.postHall||'')}" placeholder="${esc(hallShort())}">
+      <div class="hint">Compared with the form's hall answer. Blank means this hall (any word of its name, like ${esc(hallShort())}). Type - to count every hall.</div></div>
     <button class="btn" id="checkPost">Save and check the sheet</button>
     <div id="postMsg">${S._postMsg || ''}</div>${postColsBox()}</div>
 
@@ -2154,7 +2159,7 @@ function renderSettings(){
 
   <div class="card section"><h2>Reminders</h2><p>Emails go to the CFs assigned to an event that's still missing its poster or program form.</p>
     <div class="row2"><div class="field"><label>Days before the event to remind</label><input type="text" id="sDays" value="${esc(st.reminderDays||'7,3,1')}"><div class="hint">Comma-separated. Needs the daily reminder turned on in Apps Script (run <code>setupDailyReminders</code> once).</div></div>
-    <div class="field"><label>Email sender name</label><input type="text" id="sSender" value="${esc(st.senderName||'Finn Hall Events')}"></div></div>
+    <div class="field"><label>Email sender name</label><input type="text" id="sSender" value="${esc(st.senderName||CONFIG.HALL_NAME + ' Events')}"></div></div>
     <div class="field"><label>Replies go to</label><input type="email" id="sReply" value="${esc(st.replyTo||'')}" placeholder="your @scu.edu email"><div class="hint">When a CF hits Reply, it goes here. A real school address also helps keep reminders out of spam.</div></div>
     <div class="field"><label>Email me when a poster comes in</label><input type="email" id="sNotify" value="${esc(st.notifyEmail||'')}" placeholder="optional, e.g. you@scu.edu"></div></div>
 
@@ -2165,7 +2170,7 @@ function renderSettings(){
       <div class="hint">Find your store at <a href="https://www.walmart.com/store-finder" target="_blank" rel="noopener">walmart.com/store-finder</a>, open its page, and paste the link (or just the store number). Walmart prices are then that store's prices, and the printed list shows each item's aisle there. Each Walmart item's aisle uses 1 search the first time.</div></div></div>
 
   <div class="card section"><h2>Site</h2>
-    <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||'Finn Hall')}"></div>
+    <div class="row3"><div class="field"><label>Hall name</label><input type="text" id="sHall" value="${esc(st.hallName||CONFIG.HALL_NAME)}"></div>
       <div class="field"><label>Wing social budget per CF ($)</label><input type="text" id="sWing" value="${esc(st.wingBudget||'')}" placeholder="50"><div class="hint">$50 unless you change it. CFs who pool their money get this times the number of CFs in the group.</div></div></div></div>
   <div class="toolbar"><button class="btn primary" id="saveSettings">Save settings</button>
     ${S.timing ? `<span class="muted" style="font-size:12px;margin-left:auto">Last load: ${(S.timing.roundMs/1000).toFixed(1)} s total (Google script ${(S.timing.totalMs/1000).toFixed(1)} s: sheet ${(S.timing.sheetMs/1000).toFixed(1)} s, form ${(S.timing.formMs/1000).toFixed(1)} s)</span>` : ''}</div>`;
@@ -2257,7 +2262,7 @@ function renderSettings(){
     await guarded(ev.currentTarget, async () => { await api('saveSettings', { settings: { serpApiKey: '-' } }); S.settings.serpKeyEnd = ''; S.priceQuota = null; toast('Key removed'); renderSettings(); }); };
   $('#saveSettings').onclick = async e => {
     const settings = { ...readFormSettings(), ...readPostSettings(), reminderDays:$('#sDays').value.trim(), senderName:$('#sSender').value.trim(), replyTo:$('#sReply').value.trim(), posterFolderUrl:$('#sFolder').value.trim(),
-      notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || 'Finn Hall', wingBudget:$('#sWing').value.replace(/[^0-9.]/g, '') };
+      notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || CONFIG.HALL_NAME, wingBudget:$('#sWing').value.replace(/[^0-9.]/g, '') };
     const serpKey = $('#sSerpKey').value.trim();
     settings.walmartStore = $('#sWalmart').value.trim();
     if(settings.walmartStore && !walmartStoreNum(settings.walmartStore)) { toast('That Walmart store link doesn\'t have a store number in it. Open your store\'s page on walmart.com and copy that link.', true); return; }

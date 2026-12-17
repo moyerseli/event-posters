@@ -54,12 +54,13 @@
 </style>
 </head>
 <body>
-<header><div class="in"><h1><small id="hall">Finn Hall</small>Event attendance</h1><button id="lock" style="display:none">Lock</button></div></header>
+<header><div class="in"><h1><small id="hall">&nbsp;</small>Event attendance</h1><button id="lock" style="display:none">Lock</button></div></header>
 <main id="app"><div class="card"><span class="spin"></span> Loading…</div></main>
 <script>
 /* CFs check residents in at events. Check-ins go to the same Google Sheet as the Event Posters staff page
    (Residents tab and Results tab there). Residents' names only load with the attendance code. */
-const API_URL = 'https://script.google.com/macros/s/AKfycbyh2D_Jy_sRUR12eg9C1PvsBpwruIS4hiVBFz8NopGtC9M1JWGZhcMd26_Coni3jnaqJA/exec';
+const HALL_NAME = 'McLaughlin-Walsh Hall';   // this hall's name; each hall has its own copy of this page in its own folder
+const API_URL = '';   // ← paste this hall's Apps Script web app link here, between the quotes (the same one as in admin.html)
 const KINDS = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday', wing:'Wing Social' };
 const LS = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 const $ = s => document.querySelector(s);
@@ -101,7 +102,7 @@ function lockScreen(err){
 async function load(){
   const d = await api('attLoad');
   S.data = d;
-  $('#hall').textContent = d.hallName || 'Finn Hall';
+  $('#hall').textContent = d.hallName || HALL_NAME;
   if(!d.events.find(e => e.id === S.eventId)) S.eventId = pickEvent(d.events, d.today);
   render();
 }
@@ -199,7 +200,7 @@ function demoApi(action, p){
   if(action === 'attLoad'){
     const evs = s.events.filter(e => e.date >= addDays(t, -21) && e.date <= addDays(t, 21)).map(e => ({ id:e.id, type:e.type, title:e.title || '', kind:KINDS[e.type] || 'Event', date:e.date, time:e.time, cfs:e.cfs || [] }));
     const ids = new Set(evs.map(e => e.id));
-    return Promise.resolve({ ok:true, today:t, hallName:(s.settings || {}).hallName || 'Finn Hall', events:evs, cfs:s.cfs.map(c => c.name),
+    return Promise.resolve({ ok:true, today:t, hallName:(s.settings || {}).hallName || HALL_NAME, events:evs, cfs:s.cfs.map(c => c.name),
       residents:A.residents.filter(r => r.active !== 'no').map(({ id, name, floor, room }) => ({ id, name, floor, room })), attendance:A.attendance.filter(a => ids.has(a.eventId)) });
   }
   let id = p.residentId, added = null;
@@ -211,6 +212,7 @@ function demoApi(action, p){
   return Promise.resolve({ ok:true, residentId:id, added });
 }
 
+$('#hall').textContent = HALL_NAME; document.title = HALL_NAME + ' · Event attendance';
 if(LS.get('ep_attcode_cf', '')) load().catch(e => { if(/code/i.test(e.message)) LS.set('ep_attcode_cf', ''); lockScreen(e.message); });
 else lockScreen();
 </script>

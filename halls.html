@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>All halls · Event Posters</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237a1f2b'/%3E%3Crect x='12' y='30' width='10' height='22' rx='2' fill='white'/%3E%3Crect x='27' y='18' width='10' height='34' rx='2' fill='white'/%3E%3Crect x='42' y='24' width='10' height='28' rx='2' fill='white'/%3E%3C/svg%3E">
+<style>
+  :root{ --bg:#f5f3ee; --card:#fff; --ink:#1f2328; --muted:#646a73; --line:#e3e0d8; --brand:#7a1f2b; --ok:#1a7f4b; --ok-bg:#e5f4ec;
+    --mnd:#b4461d; --mnd-bg:#fbe9e1; --ww:#11756b; --ww-bg:#ddf2ef; --radius:12px; --shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04) }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--brand)}
+  .wrap{max-width:1500px;margin:0 auto;padding:0 18px 60px}
+  header{background:var(--brand);color:#fff}
+  header .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}
+  header h1{font-size:20px;margin:0;font-weight:700;flex:1}
+  header h1 small{display:block;font-size:12px;font-weight:500;opacity:.8;letter-spacing:.4px;text-transform:uppercase}
+  header select{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 10px;min-width:170px}
+  header select option{color:#000}
+  .layout{display:grid;grid-template-columns:160px minmax(0,1fr);gap:24px;align-items:start;margin-top:18px}
+  nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px}
+  nav button{background:none;border:0;border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer;color:var(--muted);font-weight:600;font-size:15px}
+  nav button:hover{background:#fff;color:var(--ink)}
+  nav button.on{background:#fff;color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .section{padding:16px 18px;margin-bottom:14px}
+  .section h2{margin:0 0 10px;font-size:17px}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .toolbar .right{margin-left:auto;display:flex;gap:6px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .chip .n{opacity:.6;font-weight:500}
+  select.small{border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px 8px;font-size:13px}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-block}
+  .btn.small{padding:4px 10px;font-size:13px}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+  .stat b{display:block;font-size:24px;line-height:1.1}
+  .stat b span{font-size:15px;color:var(--muted);font-weight:600}
+  .stat > span{font-size:12px;color:var(--muted)}
+  .twrap{overflow-x:auto}
+  table.t{width:100%;border-collapse:collapse;font-size:14px}
+  table.t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700;padding:6px 10px 8px 0;white-space:nowrap}
+  table.t td{padding:9px 10px 9px 0;border-top:1px solid var(--line);vertical-align:top}
+  table.t tr.total td{font-weight:700;border-top:2px solid var(--ink)}
+  table.t td.num{white-space:nowrap}
+  .bar{height:6px;background:#eee9df;border-radius:99px;margin-top:4px;min-width:60px}
+  .bar i{display:block;height:100%;border-radius:99px;background:var(--brand)}
+  .sub{font-size:12px;color:var(--muted)}
+  .muted{color:var(--muted)}
+  .etype{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:#e7e8fa;color:#4b4fa8}
+  .etype.mnd{background:var(--mnd-bg);color:var(--mnd)} .etype.ww{background:var(--ww-bg);color:var(--ww)} .etype.wing{background:#ede4f7;color:#5b2d8e}
+  .hall{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;color:#fff}
+  .yes{color:var(--ok);font-weight:700} .no{color:#b8b2a6}
+  .rate{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+  .rate.worked{background:var(--ok-bg);color:#145c38} .rate.mixed{background:#fdf3d8;color:#7a5300} .rate.didnt{background:#fde8e6;color:#8f1d12} .rate.none{background:#f1efea;color:var(--muted)}
+  .msg{font-size:13px;padding:8px 10px;border-radius:8px;margin:0 0 10px}
+  .msg.bad{background:#fde8e6;color:#8f1d12} .msg.info{background:#eef2f7;color:#2c3e57}
+  .res{padding:12px 16px;margin-bottom:10px}
+  .res-top{display:grid;grid-template-columns:110px minmax(0,1fr) 70px 80px 120px 200px;gap:14px;align-items:start}
+  .res-num b{display:block;font-size:20px;line-height:1.1} .res-num span{font-size:12px;color:var(--muted)}
+  details.said{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  details.said summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--brand)}
+  .said-one{margin:10px 0 4px;padding:10px 12px;background:#faf8f4;border-radius:8px}
+  .said-one h4{margin:10px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  .qa{font-size:14px;margin:4px 0} .qa span{display:block;font-size:12px;color:var(--muted)}
+  .field{margin-bottom:10px} .field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+  .field input{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .row3{display:grid;grid-template-columns:1fr 2fr 2fr;gap:10px}
+  .empty{padding:24px;text-align:center;color:var(--muted)}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20}
+  @media (max-width:1100px){ .stats{grid-template-columns:repeat(3,minmax(0,1fr))} .res-top{grid-template-columns:100px minmax(0,1fr) 70px 80px 110px} .res-top .rr{grid-column:2 / -1} }
+  @media (max-width:900px){ .layout{display:block} nav{position:static;flex-direction:row;overflow-x:auto;margin:14px 0;border-bottom:1px solid var(--line)} nav button{border-radius:0;flex:none} nav button.on{box-shadow:inset 0 -2px 0 var(--brand);background:none} .row3{grid-template-columns:1fr} }
+  @media (max-width:640px){ .stats{grid-template-columns:repeat(2,minmax(0,1fr))} .res-top{grid-template-columns:repeat(3,minmax(0,1fr))} .res-top > :nth-child(1),.res-top > :nth-child(2),.res-top .rr{grid-column:1 / -1} }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1><small id="sup">Residence Life</small>Events across all halls</h1><select id="quarter" aria-label="Quarter"></select></div></header>
+<div class="wrap"><div class="layout"><nav id="nav"></nav><main id="app"><div class="card empty"><span class="spin"></span> Loading every hall…</div></main></div></div>
+<script>
+/* ============================================================
+   SETTINGS: one line per hall. Each hall has its own copy of the Event Posters site (its own Google Sheet,
+   Apps Script and staff page). This page only reads from them. Halls added on the Halls tab are saved in
+   that browser only; copy the list from the Halls tab into here so everyone with the link sees them.
+   ============================================================ */
+const CONFIG = {
+  TITLE: 'Residence Life',
+  // api: that hall's Apps Script web app link (ends in /exec). Leave it '' until the hall is set up.
+  HALLS: [
+    { name: 'Finn Hall', api: 'https://script.google.com/macros/s/AKfycbyh2D_Jy_sRUR12eg9C1PvsBpwruIS4hiVBFz8NopGtC9M1JWGZhcMd26_Coni3jnaqJA/exec', site: 'https://moyerseli.github.io/event-posters/admin.html' },
+    { name: 'Swig Hall', api: '', site: 'https://moyerseli.github.io/event-posters/swig/admin.html' },
+    { name: 'Sobrato Hall', api: '', site: 'https://moyerseli.github.io/event-posters/sobrato/admin.html' },
+    { name: 'Casa Italiana', api: '', site: 'https://moyerseli.github.io/event-posters/casa/admin.html' },
+    { name: 'University Villas', api: '', site: 'https://moyerseli.github.io/event-posters/villas/admin.html' },
+    { name: 'Dunne Hall', api: '', site: 'https://moyerseli.github.io/event-posters/dunne/admin.html' },
+    { name: 'San Filippo Hall', api: '', site: 'https://moyerseli.github.io/event-posters/sanfilippo/admin.html' },
+    { name: 'McLaughlin-Walsh Hall', api: '', site: 'https://moyerseli.github.io/event-posters/mcwalsh/admin.html' },
+    { name: 'Campisi Hall', api: '', site: 'https://moyerseli.github.io/event-posters/campisi/admin.html' },
+    { name: 'Graham Hall', api: '', site: 'https://moyerseli.github.io/event-posters/graham/admin.html' },
+    { name: 'Nobili Hall', api: '', site: 'https://moyerseli.github.io/event-posters/nobili/admin.html' }
+  ],
+  // Budgets the hall sites use (wing socials: per CF, or the hall's own setting).
+  KINDS: { mnd: { name:'Monday Night Dessert', short:'MND', budget:130 }, ww: { name:'Wellness Wednesday', short:'WW', budget:80 }, wing: { name:'Wing Social', short:'Wing', perCf:50 } }
+};
+const HALL_COLORS = ['#7a1f2b','#11756b','#4b4fa8','#b4461d','#5b2d8e','#1a6a9a','#8a5a00','#2e7d32','#a0306b','#37474f'];
+
+const LS = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const toD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const fmtDate = s => { const d = toD(s); return `${DOW[d.getUTCDay()]}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; };
+const addDays = (s, n) => { const d = toD(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const daysBetween = (a, b) => Math.round((toD(b) - toD(a)) / 86400000);
+const todayStr = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
+const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
+const money0 = n => '$' + Math.round(n).toLocaleString();
+const pct = x => x == null || isNaN(x) ? '—' : Math.round(x * 100) + '%';
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+let toastTimer;
+function toast(m){ let t = $('.toast'); if(!t){ t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = m; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2600); }
+
+const DEMO = new URLSearchParams(location.search).has('demo');
+function hallList(){
+  if(DEMO) return ['Finn', 'Swig', 'Casa', 'Graham'].map(n => ({ name:n, api:'demo', site:'' }));
+  const hidden = LS.get('halls_hidden', []), extra = LS.get('halls_extra', []);
+  const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // A link added on the Halls tab fills in a hall that isn't connected yet in the list above.
+  const built = CONFIG.HALLS.filter(h => !hidden.includes(h.api || h.name)).map(h => { const x = extra.find(e => same(e.name, h.name)); return x ? { ...h, ...x, site: x.site || h.site } : { ...h, built:true }; });
+  return [...built, ...extra.filter(e => !CONFIG.HALLS.some(h => same(h.name, e.name)))];
+}
+const S = { halls:[], tab: LS.get('halls_tab', 'overview'), quarter:'', f:{ hall:'', kind:'', when:'past', rating:'', sort:'date' } };
+
+/* ---------------- Loading each hall ---------------- */
+async function fetchHall(h){
+  if(h.api === 'demo') return demoHall(h.name);
+  const body = JSON.stringify({ action:'load', staff:true });
+  const send = () => fetch(h.api, { method:'POST', body }).then(r => r.json());
+  // Google sometimes never answers; ask again after 15 s and take whichever comes back first.
+  const d = await Promise.race([send(), new Promise(r => setTimeout(r, 15000)).then(send), new Promise((_, rej) => setTimeout(() => rej(new Error('Google didn\'t answer in 90 seconds.')), 90000))]);
+  if(!d || !d.ok) throw new Error((d && d.error) || 'No data');
+  return d;
+}
+function loadAll(){
+  S.halls = hallList().map((cfg, i) => {
+    const cached = LS.get('halls_cache_' + cfg.api, null);
+    return { cfg, color: HALL_COLORS[i % HALL_COLORS.length], status: !cfg.api ? 'notset' : cached ? 'cached' : 'loading', data: cfg.api ? cached : null, error:'' };
+  });
+  render();
+  S.halls.filter(H => H.cfg.api).forEach(H => fetchHall(H.cfg).then(d => {
+    H.data = d; H.status = 'ok'; H.error = ''; H.at = Date.now();
+    if(H.cfg.api !== 'demo'){ const slim = { ...d }; delete slim.shopping; LS.set('halls_cache_' + H.cfg.api, slim); }
+    render();
+  }).catch(err => { H.status = H.data ? 'stale' : 'error'; H.error = err.message || String(err); render(); }));
+}
+
+/* ---------------- One hall's numbers (same rules as each hall's Results tab) ---------------- */
+function numIn(s){
+  const t = String(s == null ? '' : s).replace(/,/g, '');
+  if(!t.trim()) return null;
+  if(/\b(none|no one|nobody|zero)\b/i.test(t)) return 0;
+  const r = t.match(/(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*\$?(\d+(?:\.\d+)?)/); if(r) return (Number(r[1]) + Number(r[2])) / 2;
+  const n = t.match(/\d+(?:\.\d+)?/); return n ? Number(n[0]) : null;
+}
+function budgetOf(H, e){
+  if(e.type === 'wing'){ const per = Number(String((H.data.settings || {}).wingBudget || '').replace(/[^0-9.]/g, '')) || CONFIG.KINDS.wing.perCf; return per * Math.max(1, (e.cfs || []).length); }
+  return (CONFIG.KINDS[e.type] || {}).budget || 0;
+}
+function resultOf(H, e){
+  const rs = ((H.data.post || {}).byEvent || {})[e.id] || [];
+  const top = k => { const a = rs.map(r => numIn(r.answers[k])).filter(n => n != null); return a.length ? Math.max(...a) : null; };
+  const ci = (H.data.checkins || {})[e.id] || 0, said = top('attended');
+  const att = said != null ? said : ci || null, stayed = top('stayed'), spent = top('spent');
+  return { rs, ci, att, stayed, spent, budget: budgetOf(H, e), pillar: rs.map(r => r.pillar).find(Boolean) || '', goals: rs.map(r => r.answers.goals).find(Boolean) || '',
+    stayPct: att && stayed != null ? Math.min(1, stayed / att) : null };
+}
+function typicalOf(H){
+  if(H._typ) return H._typ;
+  const by = {};
+  H.data.events.forEach(e => { const r = resultOf(H, e); if(r.att != null) (by[e.type] = by[e.type] || []).push(r.att); });
+  const all = Object.values(by).flat(), out = { all: all.length >= 3 ? median(all) : null };
+  Object.keys(by).forEach(k => { out[k] = by[k].length >= 3 ? median(by[k]) : out.all; });
+  return H._typ = out;
+}
+function ratingOf(H, e, r){
+  const staff = (H.data.reviews || {})[e.id] || {};
+  if(staff.rating) return staff.rating;
+  let score = 0, signals = 0; const t = typicalOf(H)[e.type];
+  if(r.att != null && t){ signals++; if(r.att >= 0.9 * t) score++; else if(r.att < 0.6 * t) score--; }
+  if(r.stayPct != null){ signals++; if(r.stayPct >= 0.6) score++; else if(r.stayPct < 0.35) score--; }
+  if(r.spent != null && r.budget){ signals++; if(r.spent <= r.budget) score++; else if(r.spent > r.budget * 1.15) score--; }
+  const g = String(r.goals || '').trim().toLowerCase();
+  if(/^(yes|yeah|yep|definitely|absolutely|mostly|they were|we did)\b/.test(g)){ signals++; score++; }
+  else if(/^(no|not|nope)\b/.test(g)){ signals++; score--; }
+  else if(/^(partly|partially|somewhat|some|kind of|sort of|half)\b/.test(g)) signals++;
+  if(!signals) return '';
+  return score >= 2 ? 'worked' : score <= -1 ? 'didnt' : 'mixed';
+}
+const RATINGS = { worked:'Worked', mixed:'Mixed', didnt:'Didn\'t work' };
+const kindName = t => (CONFIG.KINDS[t] || {}).name || (t ? t.toUpperCase() : 'Event');
+const kindShort = t => (CONFIG.KINDS[t] || {}).short || (t ? t.toUpperCase() : 'Event');
+function eventTitle(H, e){
+  const f = ((H.data.forms || {})[e.id] || {}).responses || [];
+  const rs = ((H.data.post || {}).byEvent || {})[e.id] || [];
+  return e.title || (f[0] && f[0].fields && f[0].fields.title) || (rs.find(x => x.title) || {}).title || kindName(e.type);
+}
+
+/* ---------------- Quarters (matched across halls by name) ---------------- */
+function quarterNames(){
+  const m = new Map();
+  S.halls.filter(H => H.data).forEach(H => (H.data.quarters || []).forEach(q => { const c = m.get(q.name); m.set(q.name, c ? { name:q.name, start: c.start < q.start ? c.start : q.start, end: c.end > q.end ? c.end : q.end } : { name:q.name, start:q.start, end:q.end }); }));
+  return [...m.values()].sort((a, b) => a.start.localeCompare(b.start));
+}
+function pickQuarter(qs){
+  const t = todayStr();
+  const now = qs.find(q => q.start <= t && t <= q.end); if(now) return now.name;
+  const next = qs.find(q => q.start > t && daysBetween(t, q.start) <= 14); if(next) return next.name;
+  const past = qs.filter(q => q.end < t); return (past[past.length - 1] || qs[0] || {}).name || '';
+}
+// Every event of the chosen quarter, from every hall that loaded.
+function rows(){
+  const out = [];
+  S.halls.filter(H => H.data).forEach(H => {
+    H._typ = null;
+    const qids = new Set((H.data.quarters || []).filter(q => q.name === S.quarter).map(q => q.id));
+    (H.data.events || []).filter(e => qids.has(e.quarterId)).forEach(e => {
+      const r = resultOf(H, e), f = (H.data.forms || {})[e.id] || {};
+      out.push({ H, e, r, rating: ratingOf(H, e, r), poster: !!e.posterId, form: !!f.done || e.formManual === 'yes', post: r.rs.length > 0, title: eventTitle(H, e) });
+    });
+  });
+  return out.sort((a, b) => (a.e.date + (a.e.time || '')).localeCompare(b.e.date + (b.e.time || '')) || a.H.cfg.name.localeCompare(b.H.cfg.name));
+}
+const hallTag = H => `<span class="hall" style="background:${H.color}">${esc(H.cfg.name)}</span>`;
+const kindTag = t => `<span class="etype ${t === 'mnd' || t === 'ww' || t === 'wing' ? t : ''}">${esc(kindShort(t))}</span>`;
+
+/* ---------------- Page ---------------- */
+function render(){
+  $('#sup').textContent = CONFIG.TITLE + (DEMO ? ' · demo data' : '');
+  const qs = quarterNames();
+  if(!qs.find(q => q.name === S.quarter)) S.quarter = pickQuarter(qs);
+  $('#quarter').innerHTML = qs.length ? qs.map(q => `<option ${q.name === S.quarter ? 'selected' : ''}>${esc(q.name)}</option>`).join('') : '<option>No quarters yet</option>';
+  $('#quarter').onchange = e => { S.quarter = e.target.value; render(); };
+  const tabs = [['overview', 'Overview'], ['events', 'Events'], ['results', 'Results'], ['halls', 'Halls']];
+  $('#nav').innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('');
+  document.querySelectorAll('#nav [data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; LS.set('halls_tab', S.tab); render(); });
+  ({ overview: renderOverview, events: renderEvents, results: renderResults, halls: renderHalls })[S.tab]();
+}
+function statusNote(){
+  const notset = S.halls.filter(H => H.status === 'notset');
+  const bad = S.halls.filter(H => H.status === 'error' || H.status === 'stale'), loading = S.halls.filter(H => H.status === 'loading' || H.status === 'cached');
+  return (loading.length ? `<div class="msg info"><span class="spin"></span> Getting the latest from ${loading.map(H => esc(H.cfg.name)).join(', ')}…</div>` : '')
+    + (notset.length ? `<div class="msg info">Not connected yet: ${notset.map(H => esc(H.cfg.name)).join(', ')}. See the Halls tab.</div>` : '')
+    + (bad.length ? `<div class="msg bad">Couldn't reach ${bad.map(H => `<b>${esc(H.cfg.name)}</b>${H.status === 'stale' ? ' (showing its last saved numbers)' : ''}`).join(', ')}. See the Halls tab.</div>` : '');
+}
+
+function renderOverview(){
+  const R = rows(), t = todayStr();
+  const loaded = S.halls.filter(H => H.data);
+  if(!loaded.length){ $('#app').innerHTML = statusNote() + '<div class="card empty">No hall has loaded yet.</div>'; return; }
+  const sum = list => {
+    const held = list.filter(x => x.e.date <= t), withAtt = held.filter(x => x.r.att != null), stay = held.map(x => x.r.stayPct).filter(v => v != null);
+    const sp = held.filter(x => x.r.spent != null), rated = held.filter(x => x.rating);
+    const per = sp.filter(x => x.r.att).map(x => x.r.spent / x.r.att);
+    return { total:list.length, held:held.length, posters:list.filter(x => x.poster).length, forms:list.filter(x => x.form).length, post:held.filter(x => x.post).length,
+      came: withAtt.length ? avg(withAtt.map(x => x.r.att)) : null, stay: stay.length ? avg(stay) : null,
+      worked: rated.filter(x => x.rating === 'worked').length, rated: rated.length,
+      // check-ins only count halls that use the attendance page
+      ci: (() => { const usesCi = new Set(held.filter(x => x.r.ci).map(x => x.H)); const h = held.filter(x => usesCi.has(x.H)); return h.length ? avg(h.map(x => x.r.ci)) : null; })(), ciAny: held.some(x => x.r.ci),
+      spent: sp.reduce((a, x) => a + x.r.spent, 0), budget: sp.reduce((a, x) => a + (x.r.budget || 0), 0), spN: sp.length, per: per.length ? avg(per) : null };
+  };
+  const all = sum(R);
+  const reach = H => { const a = H.data.attSummary; if(!a || !a.residents) return null; const qid = (H.data.quarters || []).find(q => q.name === S.quarter); return qid ? { n: (a.reached || {})[qid.id] || 0, of: a.residents } : null; };
+  const reaches = all.held ? loaded.map(reach).filter(Boolean) : [];
+  const reachAll = reaches.length ? { n: reaches.reduce((a, x) => a + x.n, 0), of: reaches.reduce((a, x) => a + x.of, 0) } : null;
+  const cellFrac = (n, d) => d ? `${n}/${d}<div class="bar"><i style="width:${Math.round(n / d * 100)}%"></i></div>` : '—';
+  const line = (label, s, rc, noReach) => `<tr ${label === 'All halls' ? 'class="total"' : ''}><td>${label}</td>
+      <td class="num">${s.held}/${s.total}</td><td class="num">${cellFrac(s.posters, s.total)}</td><td class="num">${cellFrac(s.forms, s.total)}</td><td class="num">${cellFrac(s.post, s.held)}</td>
+      <td class="num">${s.came != null ? Math.round(s.came) : '—'}</td><td class="num">${pct(s.stay)}</td><td class="num">${s.rated ? `${s.worked}/${s.rated}` : '—'}</td>
+      <td class="num">${s.ciAny ? Math.round(s.ci) : '—'}</td>${noReach ? '' : `<td class="num">${rc && s.held ? `${rc.n}/${rc.of} · ${pct(rc.n / rc.of)}` : '—'}</td>`}
+      <td class="num">${s.spN ? `${money0(s.spent)} <span class="muted">of ${money0(s.budget)}</span>` : '—'}</td><td class="num">${s.per != null ? money(s.per) : '—'}</td></tr>`;
+  const kinds = [...new Set(R.map(x => x.e.type))].sort();
+  $('#app').innerHTML = statusNote() + `
+    <div class="stats">
+      <div class="stat"><b>${all.held}<span>/${all.total}</span></b><span>events held in ${esc(S.quarter)}</span></div>
+      <div class="stat"><b>${all.came != null ? Math.round(all.came) : '—'}</b><span>came per event, on average</span></div>
+      <div class="stat"><b>${pct(all.stay)}</b><span>stayed the whole time</span></div>
+      <div class="stat"><b>${reachAll ? pct(reachAll.n / reachAll.of) : '—'}</b><span>${reachAll ? `of residents came to an event (${reachAll.n} of ${reachAll.of})` : 'of residents reached (no check-ins yet)'}</span></div>
+      <div class="stat"><b>${all.spN ? money0(all.spent) : '—'}</b><span>${all.spN ? `spent of ${money0(all.budget)} budget` : 'spent'}</span></div>
+    </div>
+    <div class="card section"><h2>By hall</h2><div class="twrap"><table class="t">
+      <tr><th>Hall</th><th>Held</th><th>Posters</th><th>Program forms</th><th>Post-program</th><th>Came</th><th>Stayed</th><th>Worked</th><th>Checked in</th><th>Residents reached</th><th>Spent</th><th>Per person</th></tr>
+      ${loaded.map(H => line(hallTag(H), sum(R.filter(x => x.H === H)), reach(H))).join('')}
+      ${loaded.length > 1 ? line('All halls', all, reachAll) : ''}
+    </table></div><div class="sub" style="margin-top:8px">Came, stayed and spent come from the post-program form; when it's missing, "came" uses the number checked in. Worked is Worked / Mixed / Didn't from each hall's Results tab.</div></div>
+    ${kinds.length ? `<div class="card section"><h2>By kind of event, all halls</h2><div class="twrap"><table class="t">
+      <tr><th>Kind</th><th>Held</th><th>Posters</th><th>Program forms</th><th>Post-program</th><th>Came</th><th>Stayed</th><th>Worked</th><th>Checked in</th><th>Spent</th><th>Per person</th></tr>
+      ${kinds.map(k => line(`${kindTag(k)} ${esc(kindName(k))}`, sum(R.filter(x => x.e.type === k)), null, true)).join('')}
+    </table></div></div>` : ''}`;
+}
+
+function renderEvents(){
+  const R = rows(), t = todayStr(), f = S.f;
+  const halls = S.halls.filter(H => H.data);
+  const kinds = [...new Set(R.map(x => x.e.type))].sort();
+  const whenF = { past: x => x.e.date <= t, upcoming: x => x.e.date >= t, all: () => true };
+  let list = R.filter(x => (!f.hall || x.H.cfg.name === f.hall) && (!f.kind || x.e.type === f.kind) && whenF[f.when](x) && (!f.missing || !(x.poster && x.form)));
+  if(f.when === 'past') list = list.reverse();
+  const yn = v => v ? '<span class="yes">✓</span>' : '<span class="no">—</span>';
+  $('#app').innerHTML = statusNote() + `
+    <div class="toolbar">
+      ${[['past', 'Held'], ['upcoming', 'Coming up'], ['all', 'Whole quarter']].map(([k, l]) => `<button class="chip ${f.when === k ? 'on' : ''}" data-when="${k}">${l}</button>`).join('')}
+      <button class="chip ${f.missing ? 'on' : ''}" id="miss">Missing poster or form</button>
+      <div class="right">
+        <select class="small" id="fHall"><option value="">All halls</option>${halls.map(H => `<option ${H.cfg.name === f.hall ? 'selected' : ''}>${esc(H.cfg.name)}</option>`).join('')}</select>
+        <select class="small" id="fKind"><option value="">All kinds</option>${kinds.map(k => `<option value="${k}" ${k === f.kind ? 'selected' : ''}>${esc(kindName(k))}</option>`).join('')}</select>
+      </div>
+    </div>
+    <div class="card"><div class="twrap"><table class="t" style="margin:4px 0">
+      <tr><th style="padding-left:16px">Date</th><th>Hall</th><th>Event</th><th>CFs</th><th>Poster</th><th>Program form</th><th>Post-program</th><th>Checked in</th><th>Came</th><th>Result</th></tr>
+      ${list.map(x => `<tr><td style="padding-left:16px;white-space:nowrap">${fmtDate(x.e.date)}${x.e.time ? `<div class="sub">${esc(x.e.time)}</div>` : ''}</td><td>${hallTag(x.H)}</td>
+        <td>${kindTag(x.e.type)} <b>${esc(x.title)}</b></td><td class="sub" style="font-size:13px">${esc((x.e.cfs || []).join(', '))}</td>
+        <td>${yn(x.poster)}</td><td>${yn(x.form)}</td><td>${x.e.date > t ? '<span class="muted">later</span>' : yn(x.post)}</td>
+        <td>${x.r.ci || (x.e.date > t ? '' : '<span class="no">—</span>')}</td><td>${x.r.att ?? (x.e.date > t ? '' : '<span class="no">—</span>')}</td>
+        <td>${x.rating ? `<span class="rate ${x.rating}">${RATINGS[x.rating]}</span>` : ''}</td></tr>`).join('') || `<tr><td colspan="10" class="empty">No events match.</td></tr>`}
+    </table></div></div>`;
+  document.querySelectorAll('[data-when]').forEach(b => b.onclick = () => { f.when = b.dataset.when; renderEvents(); });
+  $('#miss').onclick = () => { f.missing = !f.missing; renderEvents(); };
+  $('#fHall').onchange = e => { f.hall = e.target.value; renderEvents(); };
+  $('#fKind').onchange = e => { f.kind = e.target.value; renderEvents(); };
+}
+
+const POST_LABELS = { expectations:'Attendance vs. expectations', budgetChange:'Budget change, and why', partner:'Partner', roles:'Who did what', teamwork:'Working with collaborators', goals:'Goals met?', successful:'What went well', improve:'What they\'d do differently' };
+const POST_SECTIONS = [['Attendance', ['expectations']], ['Budget', ['budgetChange']], ['Collaboration', ['partner', 'roles', 'teamwork']], ['Success', ['goals', 'successful', 'improve']]];
+function renderResults(){
+  const t = todayStr(), f = S.f;
+  const R = rows().filter(x => x.e.date <= t || x.post);
+  const halls = S.halls.filter(H => H.data);
+  const kinds = [...new Set(R.map(x => x.e.type))].sort();
+  let list = R.filter(x => (!f.hall || x.H.cfg.name === f.hall) && (!f.kind || x.e.type === f.kind) && (!f.rating || (f.rating === 'none' ? !x.post : x.rating === f.rating)));
+  const sorts = { date: (a, b) => b.e.date.localeCompare(a.e.date), came: (a, b) => (b.r.att ?? -1) - (a.r.att ?? -1),
+    cost: (a, b) => ((a.r.spent != null && a.r.att) ? a.r.spent / a.r.att : 1e9) - ((b.r.spent != null && b.r.att) ? b.r.spent / b.r.att : 1e9) };
+  list.sort(sorts[f.sort] || sorts.date);
+  const n = k => R.filter(x => (!f.hall || x.H.cfg.name === f.hall) && (!f.kind || x.e.type === f.kind)).filter(k).length;
+  $('#app').innerHTML = statusNote() + `
+    <div class="toolbar">
+      ${[['', 'All', () => true], ['worked', '✓ Worked', x => x.rating === 'worked'], ['mixed', '~ Mixed', x => x.rating === 'mixed'], ['didnt', '✗ Didn\'t', x => x.rating === 'didnt'], ['none', 'No post-program form', x => !x.post]]
+        .map(([k, l, fn]) => `<button class="chip ${f.rating === k ? 'on' : ''}" data-rating="${k}">${l} <span class="n">${n(fn)}</span></button>`).join('')}
+      <div class="right">
+        <select class="small" id="fHall"><option value="">All halls</option>${halls.map(H => `<option ${H.cfg.name === f.hall ? 'selected' : ''}>${esc(H.cfg.name)}</option>`).join('')}</select>
+        <select class="small" id="fKind"><option value="">All kinds</option>${kinds.map(k => `<option value="${k}" ${k === f.kind ? 'selected' : ''}>${esc(kindName(k))}</option>`).join('')}</select>
+        <select class="small" id="fSort"><option value="date">Newest first</option><option value="came" ${f.sort === 'came' ? 'selected' : ''}>Most attended</option><option value="cost" ${f.sort === 'cost' ? 'selected' : ''}>Cheapest per person</option></select>
+      </div>
+    </div>
+    ${list.map(x => { const r = x.r, per = r.spent != null && r.att ? money(r.spent / r.att) + '/person' : '';
+      return `<div class="card res"><div class="res-top">
+        <div><b>${fmtDate(x.e.date)}</b><div style="margin-top:4px">${hallTag(x.H)}</div></div>
+        <div>${kindTag(x.e.type)} <b>${esc(x.title)}</b>${r.pillar ? ` <span class="sub">· ${esc(r.pillar)}</span>` : ''}<div class="sub">${esc((x.e.cfs || []).join(', '))}</div></div>
+        <div class="res-num"><b>${r.att ?? '—'}</b><span>${r.ci && r.rs.length ? `came<br>${r.ci} checked in` : r.ci ? 'checked in' : 'came'}</span></div>
+        <div class="res-num"><b>${pct(r.stayPct)}</b><span>stayed</span></div>
+        <div class="res-num"><b>${r.spent != null ? money(r.spent) : '—'}</b><span>${r.budget ? 'of ' + money(r.budget) : 'spent'}${per ? '<br>' + per : ''}</span></div>
+        <div class="rr">${x.rating ? `<span class="rate ${x.rating}">${RATINGS[x.rating]}</span>` : `<span class="rate none">${x.post ? 'Not enough info' : 'No post-program form'}</span>`}${((x.H.data.reviews || {})[x.e.id] || {}).note ? `<div class="sub">${esc(x.H.data.reviews[x.e.id].note)}</div>` : ''}</div>
+      </div>
+      ${r.rs.length ? `<details class="said"><summary>What ${r.rs.length > 1 ? 'they' : 'the CF'} said</summary>${r.rs.map(s => `<div class="said-one"><div class="sub"><b>${esc(s.cf || s.name || 'Someone')}</b></div>
+        ${POST_SECTIONS.map(([sec, ks]) => { const it = ks.filter(k => s.answers[k]); return it.length ? `<h4>${sec}</h4>${it.map(k => `<div class="qa"><span>${POST_LABELS[k]}</span>${esc(s.answers[k])}</div>`).join('')}` : ''; }).join('')}</div>`).join('')}</details>` : ''}
+    </div>`; }).join('') || '<div class="card empty">No events match.</div>'}`;
+  document.querySelectorAll('[data-rating]').forEach(b => b.onclick = () => { f.rating = b.dataset.rating; renderResults(); });
+  $('#fHall').onchange = e => { f.hall = e.target.value; renderResults(); };
+  $('#fKind').onchange = e => { f.kind = e.target.value; renderResults(); };
+  $('#fSort').onchange = e => { f.sort = e.target.value; renderResults(); };
+}
+
+function renderHalls(){
+  const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+  const list = JSON.stringify(hallList().filter(h => h.api !== 'demo').map(({ name, api, site }) => ({ name, api: api || '', site: site || '' })), null, 2);
+  $('#app').innerHTML = `
+    <div class="card section"><h2>Halls on this page</h2><div class="twrap"><table class="t">
+      <tr><th>Hall</th><th>Status</th><th>Events</th><th>Residents</th><th></th></tr>
+      ${S.halls.map(H => { const d = H.data, v = d && d.backend || 0;
+        const status = H.status === 'notset' ? `<span class="muted">Not connected yet</span><div class="sub">Add its Apps Script link below${H.cfg.site ? ', and in its admin.html and attendance.html' : ''}.</div>` : H.status === 'ok' ? `<span class="yes">✓ Loaded</span> <span class="sub">${ago(H.at)}</span>` : H.status === 'loading' || H.status === 'cached' ? '<span class="spin"></span> Loading…'
+          : `<span style="color:#8f1d12">Couldn't reach it</span><div class="sub">${esc(H.error)}</div>`;
+        return `<tr><td>${hallTag(H)}</td><td>${status}${d && v && v < 8 ? '<div class="sub">Running older Code.gs: residents reached won\'t show until it\'s updated.</div>' : ''}</td>
+          <td>${d ? (d.events || []).length : '—'}</td><td>${d && d.attSummary ? d.attSummary.residents : '—'}</td>
+          <td style="white-space:nowrap">${H.cfg.site ? `<a class="btn small" href="${esc(H.cfg.site)}" target="_blank" rel="noopener">Staff page ↗</a> ` : ''}${H.cfg.api !== 'demo' ? `<button class="btn small" data-rm="${esc(H.cfg.api || H.cfg.name)}">Remove</button>` : ''}</td></tr>`; }).join('')}
+    </table></div><button class="btn small" id="reload" style="margin-top:10px">↻ Reload every hall</button></div>
+    ${DEMO ? '<div class="msg info">This is demo data. Open the page without <code>?demo</code> to see the real halls.</div>' : `
+    <div class="card section"><h2>Connect or add a hall</h2>
+      <p class="sub" style="margin-top:0">Each hall needs its own copy of the Event Posters site first (its own Google Sheet, Apps Script and staff page). Paste that hall's Apps Script web app link here (the same one in its admin.html, ending in /exec).</p>
+      <div class="row3"><div class="field"><label>Hall name</label><input id="hName" placeholder="Swig Hall" list="hallNames"><datalist id="hallNames">${S.halls.filter(H => H.status === 'notset').map(H => `<option value="${esc(H.cfg.name)}">`).join('')}</datalist></div>
+        <div class="field"><label>Apps Script link</label><input id="hApi" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <div class="field"><label>Staff page link (optional)</label><input id="hSite" placeholder="https://…/admin.html"></div></div>
+      <button class="btn primary" id="addHall">Add hall</button></div>
+    <div class="card section"><h2>Share the list with everyone</h2>
+      <p class="sub" style="margin-top:0">Halls added here are saved in this browser only. So everyone with the link sees them, copy this and paste it over the <code>HALLS: [ … ]</code> list near the top of halls.html, then upload it to GitHub.</p>
+      <textarea id="hList" rows="6" style="width:100%;font:12px ui-monospace,Menlo,monospace" readonly>HALLS: ${esc(list)},</textarea>
+      <button class="btn small" id="copyList" style="margin-top:6px">Copy</button></div>`}`;
+  $('#reload').onclick = () => loadAll();
+  document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+    const api = b.dataset.rm;
+    if(!confirm('Take this hall off this page? (Its own site and data aren\'t touched.)')) return;
+    const extra = LS.get('halls_extra', []), was = extra.find(h => h.api === api || h.name === api);
+    LS.set('halls_extra', extra.filter(h => h !== was));
+    const built = CONFIG.HALLS.find(h => (h.api || h.name) === api || (was && h.name.toLowerCase() === was.name.toLowerCase()));
+    if(built && !was) LS.set('halls_hidden', [...new Set([...LS.get('halls_hidden', []), built.api || built.name])]);
+    loadAll();
+  });
+  if($('#addHall')) $('#addHall').onclick = () => {
+    const name = $('#hName').value.trim(), api = $('#hApi').value.trim(), site = $('#hSite').value.trim();
+    if(!name) return toast('Type the hall name.');
+    if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(api)) return toast('Paste the hall\'s Apps Script web app link (starts with https://script.google.com/).');
+    if(hallList().some(h => h.api === api)) return toast('That hall is already on the page.');
+    LS.set('halls_extra', [...LS.get('halls_extra', []).filter(h => h.name.toLowerCase() !== name.toLowerCase()), { name, api, site }]);
+    LS.set('halls_hidden', LS.get('halls_hidden', []).filter(x => x !== api));
+    toast(name + ' added'); loadAll();
+  };
+  if($('#copyList')) $('#copyList').onclick = async () => { try{ await navigator.clipboard.writeText($('#hList').value); }catch(e){ $('#hList').select(); document.execCommand('copy'); } toast('Copied'); };
+}
+
+/* ---------------- Demo data (?demo): four made-up halls ---------------- */
+function demoHall(name){
+  let seed = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 11);
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const flair = { Finn:1.15, Swig:0.8, Casa:1, Graham:0.65 }[name] || 1;
+  const quarters = [{ id:'fall-2026', name:'Fall 2026', start:'2026-09-21', end:'2026-12-04' }, { id:'winter-2027', name:'Winter 2027', start:'2027-01-04', end:'2027-03-12' }];
+  const cfs = ['Ana','Ben','Cal','Dee','Eli','Fay','Gus','Hana','Ivy','Jo','Kai','Lu'].map(n => n + ' ' + name[0] + '.');
+  const events = [], forms = {}, byEvent = {}, checkins = {}, reviews = {};
+  const today = todayStr();
+  const titles = { mnd:['Mud Cup Social','Waffle Bar','Cookie Decorating','Sundae Funday','Crepe Night'], ww:['Sunset Yoga','Tea & Journaling','Succulents','Stress-Less Slime','Sleep Kits','Gratitude Jars','Meditation Hour','Smoothie Bar','Coloring & Calm','Spring Reset'] };
+  let reached = {};
+  quarters.forEach(q => {
+    const mon0 = q.start, seen = new Set();
+    for(let w = 1; w <= 10; w++){
+      const monday = addDays(mon0, (w - 1) * 7);
+      if(q.id === 'fall-2026' && w === 10) continue;
+      if(w % 2 === 1) events.push({ id:`${q.id}-mnd-w${w}`, quarterId:q.id, type:'mnd', week:w, date:monday, time:'7:30 PM', title:titles.mnd[(w - 1) / 2], cfs:[pick(cfs), pick(cfs)] });
+      events.push({ id:`${q.id}-ww-w${w}`, quarterId:q.id, type:'ww', week:w, date:addDays(monday, 2), time:'7:30 PM', title:titles.ww[w - 1], cfs:[pick(cfs)] });
+    }
+    for(let i = 0; i < 3; i++){ const team = [pick(cfs), pick(cfs)].filter((v, j, a) => a.indexOf(v) === j); events.push({ id:`wing-${q.id}-${i}`, quarterId:q.id, type:'wing', week:0, date:addDays(q.start, 12 + i * 20 + Math.floor(rnd() * 5)), time:'8:30 PM', title:pick(['Taco Night','Movie Night','Board Games','Karaoke']), cfs:team }); }
+    events.filter(e => e.quarterId === q.id).forEach(e => {
+      const past = e.date < today, budget = e.type === 'wing' ? 50 * e.cfs.length : CONFIG.KINDS[e.type].budget;
+      if(past || rnd() < 0.5) e.posterId = rnd() < (past ? 0.92 : 0.6) ? 'p' : '';
+      forms[e.id] = { done: past ? rnd() < 0.88 : rnd() < 0.4, responses:[] };
+      if(!past) return;
+      const base = (e.type === 'mnd' ? 30 : e.type === 'ww' ? 15 : 12) * flair, att = Math.max(2, Math.round(base * (0.45 + rnd() * 1.1)));
+      if(name !== 'Graham'){ checkins[e.id] = Math.round(att * (0.7 + rnd() * 0.25)); for(let i = 0; i < checkins[e.id]; i++) seen.add(Math.floor(rnd() * 180 * flair)); }
+      if(rnd() < 0.78){
+        const stay = Math.round(att * (0.35 + rnd() * 0.6)), spent = Math.round(budget * (0.65 + rnd() * 0.6) * 100) / 100;
+        const g = att > base && stay / att > 0.6 ? 'Yes, residents met new people.' : att < base * 0.6 ? 'Not really, turnout was low.' : 'Partly.';
+        byEvent[e.id] = [{ key:e.id, cf:e.cfs[0], name:e.cfs[0], date:e.date, pillar:e.type === 'ww' ? 'Wellness' : pick(['Community','Social']), title:'', answers:{ attended:String(att), stayed:String(stay), spent:'$' + spent,
+          expectations: att > base ? 'More than expected!' : 'Lower than we hoped, there was a game that night.', goals:g, successful:'People liked the hands-on part.', improve: pick(['Start earlier.','Advertise on the floor group chat.','Buy more supplies.']) }, other:[] }];
+      }
+    });
+    reached[q.id] = seen.size;
+  });
+  return { ok:true, backend:8, quarters, events, forms, post:{ byEvent, unmatched:[] }, reviews, checkins, settings:{ hallName:name, wingBudget:'50' },
+    attSummary: name === 'Graham' ? { residents:0, reached:{} } : { residents: Math.round(180 * flair), reached } };
+}
+
+loadAll();
+</script>
+</body>
+</html>
