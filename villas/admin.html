@@ -1402,10 +1402,11 @@ function renderResults(){
   const q = S.quarters.find(x => x.id === S.quarterId);
   if(!q){ body.innerHTML = '<div class="card empty">Add a quarter first.</div>'; return; }
   const old = !S.demo && (S.backend || 0) < 6;
-  if(!S.settings.postSheetUrl && !S.demo){
-    body.innerHTML = `${old ? oldScriptNote() : ''}<div class="card section"><h2>Connect the post-program form</h2>
-      <p>CFs fill in the post-program form after their event. Link its responses sheet and this tab shows how each event went: how many came and stayed, what was spent, and what the CFs would change.</p>
-      <button class="btn primary" data-tab="settings">Go to Settings → Post-program form</button></div>`;
+  const anyPost = Object.keys((S.post && S.post.byEvent) || {}).length || ((S.post && S.post.unmatched) || []).length;
+  if(!S.settings.postSheetUrl && !S.demo && !anyPost){
+    body.innerHTML = `${old ? oldScriptNote() : ''}<div class="card section"><h2>No post-program forms yet</h2>
+      <p>After their event, CFs fill in the post-program form on the CF site. As they come in, this tab shows how each event went: how many came and stayed, what was spent, and what the CFs would change.</p>
+      <div class="linkrow"><a class="btn primary" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener">Open the CF site ↗</a><button class="btn" data-tab="settings">Using a Google Form instead? Settings</button></div></div>`;
     body.querySelector('[data-tab]').onclick = () => { S.tab = 'settings'; render(); setTimeout(() => { const c = document.getElementById('postCard'); if(c) c.scrollIntoView({ block:'start' }); }, 50); };
     return;
   }
@@ -1529,6 +1530,8 @@ async function linkPost(key, eventId){
 // with the attendance code, which this browser keeps after it's typed once (Lock forgets it).
 function attCode(){ return LS.get('ep_attcode', ''); }
 function attendanceUrl(){ try{ return new URL('attendance.html', location.href).href; }catch(e){ return 'attendance.html'; } }
+// The CF site (cf.html): where CFs send the program form, their poster and the post-program form.
+function cfSiteUrl(){ try{ return new URL('cf.html', location.href).href; }catch(e){ return 'cf.html'; } }
 async function loadPeople(code){
   const r = await api('attPeople', { attCode: code });
   S.people = { residents: r.residents || [], attendance: r.attendance || [] };
@@ -1592,6 +1595,7 @@ function renderResidents(){
         <button class="btn small primary" id="upRoster" title="A CSV from the housing system: Name First, Name Last, Room, Email">⬆ Upload roster</button>
         <button class="btn small" id="addRes">+ Add</button>
         <a class="btn small" href="${esc(attendanceUrl())}" target="_blank" rel="noopener" title="The page CFs use to check residents in">Attendance page ↗</a>
+        <a class="btn small" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener" title="Where CFs send their program and post-program forms (same code)">CF site ↗</a>
         <button class="btn small" id="copyAtt">Copy link</button>
         <button class="btn small" id="attMore" title="Change the code or lock this browser">⋯</button>
       </div>
@@ -2168,7 +2172,14 @@ function renderSettings(){
     <button class="btn" id="saveApi">Connect</button> ${apiUrl() ? '<span class="muted" style="font-size:13px;margin-left:6px">Connected</span>' : '<span class="muted" style="font-size:13px;margin-left:6px">Demo mode</span>'}`}
   </div>
 
-  <div class="card section"><h2>Program form</h2>
+  <div class="card section" id="cfCard"><h2>CF site</h2>
+    <div class="linkrow"><a class="btn small primary" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener">Open the CF site ↗</a><button class="btn small" id="copyCf">Copy link</button>
+      ${st.formLink === cfSiteUrl() ? '' : '<button class="btn small" id="useCf" title="Reminder emails link CFs to this">Use it in reminder emails</button>'}</div>
+    <p>CFs send the program form (with their poster) and the post-program form on the CF site, so you don't need Google Forms. What they send shows on the Schedule, Shopping and Results tabs. They open it with the same code as the attendance page${st.attCodeSet ? '' : ' (<b>set one first</b> in the Residents tab)'}.</p>
+    ${!S.demo && (S.backend||0) < 9 ? '<div class="msg bad">The Apps Script is running older code, so the CF site can\'t save forms yet. Paste in the newest Code.gs and deploy a new version.</div>' : ''}
+    <div class="hint">The Google Form settings below still work if some CFs keep using the forms. Leave them blank if everyone uses the CF site.</div></div>
+
+  <div class="card section"><h2>Program form (Google Form, optional)</h2>
     ${/^https?:\/\//i.test(st.formLink||'') || /^https?:\/\//i.test(st.formSheetUrl||'') ? `<div class="linkrow">
       ${/^https?:\/\//i.test(st.formLink||'') ? `<a class="btn small primary" href="${esc(st.formLink)}" target="_blank" rel="noopener">Open the form ↗</a><button class="btn small" id="copyFormLink" title="${esc(st.formLink)}">Copy form link</button>` : ''}
       ${/^https?:\/\//i.test(st.formSheetUrl||'') ? `<a class="btn small" href="${esc(st.formSheetUrl)}" target="_blank" rel="noopener">Responses sheet ↗</a>` : ''}
@@ -2180,11 +2191,11 @@ function renderSettings(){
     <div id="formSaved"></div><div id="formCols">${colPickers(st, null)}</div>
     ${formChoicesBox()}</div>
 
-  <div class="card section" id="postCard"><h2>Post-program form</h2>
+  <div class="card section" id="postCard"><h2>Post-program form (Google Form, optional)</h2>
     ${/^https?:\/\//i.test(st.postFormLink||'') || /^https?:\/\//i.test(st.postSheetUrl||'') ? `<div class="linkrow">
       ${/^https?:\/\//i.test(st.postFormLink||'') ? `<a class="btn small primary" href="${esc(st.postFormLink)}" target="_blank" rel="noopener">Open the form ↗</a><button class="btn small" id="copyPostLink">Copy form link</button>` : ''}
       ${/^https?:\/\//i.test(st.postSheetUrl||'') ? `<a class="btn small" href="${esc(st.postSheetUrl)}" target="_blank" rel="noopener">Responses sheet ↗</a>` : ''}
-    </div>` : ''}<p>CFs fill this in after their event. The <b>Results</b> tab reads its responses sheet and matches each response to an event by the CF's name and the program date.</p>
+    </div>` : ''}<p>Only needed if CFs fill in a Google Form instead of the CF site. The <b>Results</b> tab reads its responses sheet and matches each response to an event by the CF's name and the program date.</p>
     <div class="field"><label>Post-program form link</label><input type="url" id="sPostLink" value="${esc(st.postFormLink||'')}" placeholder="https://forms.gle/…"></div>
     <div class="field"><label>Responses sheet link</label><input type="url" id="sPostSheet" value="${esc(st.postSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit">
       <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
@@ -2229,6 +2240,11 @@ function renderSettings(){
       const d = await api('load'); S.posterFolders = d.posterFolders || {}; S.settings = d.settings || S.settings;
     });
   };
+  $('#copyCf').onclick = async () => { const u = cfSiteUrl();
+    try{ await navigator.clipboard.writeText(u); }catch(err){ const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    toast('Copied the CF site link'); };
+  if($('#useCf')) $('#useCf').onclick = async ev => { await guarded(ev.currentTarget, async () => {
+    await api('saveSettings', { settings:{ formLink: cfSiteUrl() } }); S.settings.formLink = cfSiteUrl(); toast('Reminder emails now link to the CF site'); renderSettings(); }); };
   if($('#copyFormLink')) $('#copyFormLink').onclick = async () => {
     const u = S.settings.formLink || '';
     try{ await navigator.clipboard.writeText(u); toast('Copied the form link'); }

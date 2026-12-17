@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>CF site</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237a1f2b'/%3E%3Cpath d='M20 18h24M20 30h24M20 42h14' fill='none' stroke='white' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{ --bg:#dde0e4; --card:#eaecef; --field:#f6f7f8; --ink:#1f2328; --muted:#59606a; --line:#c9ced5; --edge:#b3b9c1; --brand:#7a1f2b; --head:#4f1720; --radius:12px }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--brand)}
+  header{background:var(--head);color:#fff}
+  header .in{max-width:1160px;margin:0 auto;padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px}
+  header h1{margin:0;font-size:20px;font-weight:700;line-height:1.15}
+  header h1 small{display:block;font-size:12px;font-weight:500;opacity:.8;letter-spacing:.03em}
+  nav{display:flex;gap:4px;flex-wrap:wrap;flex:1 1 auto}
+  nav a,nav button{color:#fff;text-decoration:none;padding:9px 13px;border-radius:8px;font-size:14px;background:none;border:0;cursor:pointer}
+  nav .on{background:rgba(255,255,255,.18);font-weight:600}
+  nav a:hover,nav button:hover{background:rgba(255,255,255,.12)}
+  .me{display:flex;align-items:center;gap:8px;font-size:13px}
+  .me select{font-size:14px;padding:7px 10px;border-radius:8px;border:0;background:var(--field);color:var(--ink);max-width:170px}
+  .me select.need{outline:3px solid #f1c27d}
+  .hbtn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+  main{max-width:1160px;margin:0 auto;padding:26px 24px 70px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+  aside{flex:1 1 270px;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .panel{flex:999 1 560px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 30px;display:flex;flex-direction:column;gap:28px}
+  .panel h2{margin:0;font-size:26px}
+  .lead{margin:6px 0 0;color:var(--muted)}
+  .sec{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+  .evcard{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:13px 15px;cursor:pointer}
+  .evcard.on{background:#f4f5f7;border:2px solid var(--brand);padding:12px 14px}
+  .evcard b{display:block;font-weight:600}
+  .evcard .sub{margin-top:2px}
+  .pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .pill{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:#d6dde6;color:#2c3e57}
+  .pill.ok{background:#d3e6d8;color:#1d5a32} .pill.due{background:#f1e2c6;color:#7a4a06} .pill.now{background:#e6d3d6;color:var(--brand)}
+  .sub{font-size:13px;color:var(--muted)}
+  .lbl{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#3a4048}
+  .in2{width:100%;border:1px solid var(--edge);border-radius:8px;padding:10px 12px;font-size:15px;background:var(--field)}
+  textarea.in2{min-height:78px;resize:vertical;line-height:1.45}
+  .stack{display:flex;flex-direction:column;gap:16px}
+  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .opt{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--field);cursor:pointer}
+  .opt.on{border:2px solid var(--brand);padding:11px 13px}
+  .opt .t{flex:1;min-width:0} .opt .r{font-size:13px;color:var(--muted);white-space:nowrap}
+  .shop{border:1px solid var(--line);border-radius:10px;background:var(--field);overflow-x:auto}
+  .shop table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+  .shop th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;padding:9px 8px}
+  .shop td{padding:6px 8px;border-top:1px solid #d5d9df}
+  .shop input,.shop select{width:100%;border:1px solid transparent;background:transparent;border-radius:6px;padding:7px 6px;font-size:14px}
+  .shop input:focus,.shop select:focus,.shop input:hover,.shop select:hover{border-color:var(--edge);background:#fff}
+  .xbtn{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer;padding:2px 6px;border-radius:6px}
+  .xbtn:hover{background:#dfe2e6}
+  .dash{font-weight:600;padding:9px 14px;border-radius:8px;border:1px dashed #8b929b;background:transparent;cursor:pointer;font-size:14px}
+  .chip{display:inline-flex;align-items:center;gap:4px;padding:6px 6px 6px 12px;border-radius:99px;background:#d6dde6;color:#2c3e57;font-size:14px;font-weight:500}
+  .chip button{border:0;background:none;color:#2c3e57;font-size:16px;cursor:pointer;padding:0 4px;line-height:1}
+  .drop{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 20px;border:2px dashed #9aa1aa;border-radius:12px;background:var(--field);text-align:center;cursor:pointer}
+  .drop.over{border-color:var(--brand);background:#f4eef0}
+  .drop input{position:absolute;width:1px;height:1px;opacity:0}
+  .seg{display:inline-flex}
+  .seg button{font-weight:600;padding:10px 18px;border:1px solid var(--edge);background:var(--field);cursor:pointer;font-size:14px}
+  .seg button+button{border-left:0}
+  .seg button:first-child{border-radius:8px 0 0 8px} .seg button:last-child{border-radius:0 8px 8px 0}
+  .seg button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+  .info{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;padding:16px 18px;background:var(--field);border:1px solid var(--line);border-radius:10px}
+  .send{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:22px}
+  .btn{border:1px solid var(--edge);background:var(--field);border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-size:16px;padding:12px 22px}
+  .btn:disabled{opacity:.6;cursor:default}
+  .msg{font-size:14px;padding:10px 12px;border-radius:10px;background:#f0d6d2;color:#8f1d12}
+  .msg.ok{background:#d3e6d8;color:#1d5a32}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .lockwrap{max-width:440px;margin:40px auto;padding:0 16px}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:92vw;z-index:20}
+  .toast.bad{background:#8f1d12}
+  .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+  .linkish{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer;font-size:13px}
+  @media (max-width:760px){
+    header .in{padding:10px 14px}
+    main{padding:16px 12px 60px;gap:14px}
+    aside{flex-direction:row;overflow-x:auto;flex-basis:100%;padding-bottom:4px}
+    aside .sec{display:none}
+    aside .evcard{flex:0 0 230px}
+    .panel{padding:20px 16px}
+    .two{grid-template-columns:minmax(0,1fr)}
+  }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1><small id="hall">&nbsp;</small>CF site</h1>
+  <nav id="nav"></nav>
+  <label class="me" id="meBox" style="display:none">You are <select id="me"></select></label>
+  <button class="hbtn" id="lock" style="display:none">Lock</button>
+</div></header>
+<div id="app"><div class="lockwrap"><div class="card"><span class="spin"></span> Loading…</div></div></div>
+<script>
+/* The CF site: CFs send the program form (with their poster) and the post-program form here instead of Google Forms.
+   Answers go to the same Google Sheet as the staff page (admin.html), which shows them like form responses.
+   It uses the same code as the attendance page (attendance.html). */
+const HALL_NAME = 'Dunne Hall';   // this hall's name; each hall has its own copy of this page in its own folder
+const API_URL = '';   // ← paste this hall's Apps Script web app link here (the same one as in admin.html), between the quotes (it ends in /exec)
+const KINDS = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday', wing:'Wing social' };
+const STORES = ['Walmart', 'Amazon', 'Target', 'Costco', 'Other'];
+const LS = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const toD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const fmtDate = s => { const d = toD(s); return `${DOW[d.getUTCDay()]}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; };
+const todayStr = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
+const addDays = (s, n) => { const d = toD(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
+const numOf = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) ? n : 0; };
+
+const S = { data:null, me: LS.get('ep_att_me', ''), tab: LS.get('cf_tab', 'program'), sel:'', all:false, drafts:{}, busy:false, posterFile:null };
+let toastTimer;
+function toast(msg, bad){ let t = $('.toast'); if(!t){ t = document.createElement('div'); document.body.appendChild(t); } t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), bad ? 7000 : 3000); }
+
+async function api(action, payload = {}){
+  if(!API_URL) return demoApi(action, payload);
+  const body = JSON.stringify({ action, attCode: LS.get('ep_attcode_cf', ''), ...payload });
+  const send = () => fetch(API_URL, { method:'POST', body });
+  let res;
+  // Google sometimes never answers a request; loading is safe to ask twice.
+  if(action === 'cfLoad') res = await Promise.race([send(), new Promise(r => setTimeout(r, 15000)).then(send)]);
+  else res = await send();
+  let d; try{ d = await res.json(); }catch(e){ throw new Error('Couldn\'t reach Google. If you use an ad blocker, pause it for this site.'); }
+  if(!d.ok) throw new Error(d.error || 'Something went wrong');
+  return d;
+}
+
+function lockScreen(err){
+  $('#lock').style.display = 'none'; $('#meBox').style.display = 'none'; $('#nav').innerHTML = '';
+  $('#app').innerHTML = `<div class="lockwrap"><div class="card"><h2 style="margin:0 0 6px;font-size:20px">Enter the CF code</h2>
+    <p class="sub" style="margin:0 0 12px">It's the same code as the attendance page. Your ARD has it, and this device remembers it.</p>
+    ${!API_URL ? `<div class="msg" style="margin:0 0 12px;background:#f1e2c6;color:#7a4a06">This hall's CF site isn't connected to its Google Sheet yet, so this is a demo with sample events. The demo code is <b>demo123</b>.</div>` : ''}
+    <input class="in2" type="password" id="code" autocomplete="off" placeholder="CF code" autofocus>
+    <button class="btn primary" id="go" style="width:100%;margin-top:10px">Open the CF site</button>${err ? `<div class="msg" style="margin-top:10px">${esc(err)}</div>` : ''}</div></div>`;
+  const go = async () => { const c = $('#code').value.trim(); if(!c) return; LS.set('ep_attcode_cf', c); $('#go').disabled = true; $('#go').innerHTML = '<span class="spin"></span>';
+    try{ await load(); }catch(e){ LS.set('ep_attcode_cf', ''); lockScreen(e.message); } };
+  $('#go').onclick = go; $('#code').onkeydown = e => { if(e.key === 'Enter') go(); };
+}
+
+async function load(){
+  const d = await api('cfLoad');
+  S.data = d;
+  $('#hall').textContent = d.hallName || HALL_NAME;
+  document.title = (d.hallName || HALL_NAME) + ' · CF site';
+  if(S.me && !d.cfs.includes(S.me)) S.me = '';
+  render();
+}
+
+/* ---------- which events are whose ---------- */
+const today = () => S.data.today;
+const evName = e => e.title || e.kind;
+const isMine = e => S.me && e.cfs.includes(S.me);
+function myEvents(){ return S.data.events.filter(e => S.all || isMine(e)).sort((a, b) => a.date.localeCompare(b.date)); }
+function myPost(e){ return (e.postMine || []).find(r => r.by === S.me) || null; }
+function programList(){
+  const t = today();
+  return myEvents().filter(e => e.date >= t && (!S.data.quarter || e.quarterId === S.data.quarter.id || e.date <= S.data.quarter.end));
+}
+function postList(){ const t = today(); return myEvents().filter(e => e.date <= t); }
+function wingBudgetFor(n){ return (S.data.wingBudget || 50) * Math.max(1, n); }
+
+/* ---------- page ---------- */
+function render(){
+  const d = S.data; if(!d) return;
+  $('#lock').style.display = ''; $('#meBox').style.display = '';
+  $('#me').innerHTML = `<option value="">Pick your name</option>` + d.cfs.map(n => `<option ${n === S.me ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('#me').classList.toggle('need', !S.me);
+  $('#nav').innerHTML = `<button data-tab="program" class="${S.tab === 'program' ? 'on' : ''}">Program form</button>
+    <button data-tab="post" class="${S.tab === 'post' ? 'on' : ''}">Post-program form</button>
+    <a href="attendance.html">Attendance</a>`;
+  $$('#nav [data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; LS.set('cf_tab', S.tab); S.sel = ''; render(); });
+  if(!d.cfs.length){ $('#app').innerHTML = `<main><div class="panel"><h2>No CFs yet</h2><p class="lead">Your ARD adds the CFs on the staff page (Settings → CFs). Then pick your name at the top.</p></div></main>`; return; }
+  if(!S.me){ $('#app').innerHTML = `<main><div class="panel"><h2>Who are you?</h2><p class="lead">Pick your name at the top right to see your events. This device remembers it.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${d.cfs.map(n => `<button class="btn" data-me="${esc(n)}">${esc(n)}</button>`).join('')}</div></div></main>`;
+    $$('[data-me]').forEach(b => b.onclick = () => setMe(b.dataset.me)); return; }
+  if(S.tab === 'post') renderPost(); else renderProgram();
+}
+function setMe(n){ S.me = n; LS.set('ep_att_me', n); S.sel = ''; S.all = false; render(); }
+$('#me').onchange = e => setMe(e.target.value);
+
+function sideCard(e, on, pills){
+  const when = e.date ? fmtDate(e.date) + (e.time ? ' · ' + e.time : '') : 'No date picked yet';
+  return `<button class="evcard ${on ? 'on' : ''}" data-sel="${esc(e.id)}"><b>${esc(evName(e))}</b>
+    <div class="sub">${e.title ? esc(e.kind) + ' · ' : ''}${esc(when)}</div>${pills.length ? `<div class="pills">${pills.join('')}</div>` : ''}</button>`;
+}
+const pill = (cls, t) => `<span class="pill ${cls}">${esc(t)}</span>`;
+
+/* ---------- program form ---------- */
+function renderProgram(){
+  const list = programList(), t = today();
+  const wingMine = list.filter(e => e.type === 'wing');
+  if(!S.sel || (S.sel !== 'new-wing' && !list.find(e => e.id === S.sel))){
+    const next = list.find(e => !e.program.sent) || list[0];
+    S.sel = next ? next.id : (wingMine.length ? '' : 'new-wing');
+  }
+  const side = list.map(e => sideCard(e, e.id === S.sel, [
+    e.program.sent ? pill('ok', e.id === S.sel ? 'Sent · editing' : 'Program form sent') : e.id === S.sel ? pill('now', 'Filling out now') : pill('due', 'Program form due'),
+    e.poster ? pill('ok', 'Poster in') : ''
+  ].filter(Boolean))).join('') + (wingMine.length ? '' : `<button class="evcard ${S.sel === 'new-wing' ? 'on' : ''}" data-sel="new-wing"><b>Wing social</b><div class="sub">You pick the date</div>
+    <div class="pills">${S.sel === 'new-wing' ? pill('now', 'Filling out now') : pill('', 'Not started')}</div></button>`);
+  const past = postList().filter(e => !myPost(e));
+  $('#app').innerHTML = `<main>
+    <aside><p class="sec">${S.all ? 'Every event coming up' : 'Your events coming up'}</p>${side || '<div class="sub">No events with your name coming up.</div>'}
+      <button class="linkish" id="allToggle" style="align-self:flex-start;margin-top:4px">${S.all ? 'Show only mine' : 'Not seeing your event? Show every event'}</button>
+      ${past.length ? `<p class="sub" style="margin:6px 0 0">${past.length} post-program form${past.length > 1 ? 's' : ''} due. <button class="linkish" id="goPost">Fill ${past.length > 1 ? 'them' : 'it'} out</button></p>` : ''}</aside>
+    <section class="panel" id="form"></section></main>`;
+  $$('[data-sel]').forEach(b => b.onclick = () => { saveDraft(); S.sel = b.dataset.sel; S.posterFile = null; renderProgram(); });
+  $('#allToggle').onclick = () => { saveDraft(); S.all = !S.all; S.sel = ''; renderProgram(); };
+  if($('#goPost')) $('#goPost').onclick = () => { saveDraft(); S.tab = 'post'; LS.set('cf_tab', 'post'); S.sel = ''; render(); };
+  programForm(list);
+}
+
+function draftKey(){ return S.tab + ':' + S.me + ':' + S.sel; }
+// What the form starts with: a draft typed earlier on this device, else what was sent before, else blanks.
+function programStart(e){
+  const dr = S.drafts[draftKey()] || LS.get('cf_draft_' + draftKey(), null);
+  if(dr) return dr;
+  const f = (e && e.program.fields) || {};
+  const others = e ? e.cfs.filter(n => n !== S.me && S.data.cfs.includes(n)) : [];
+  const collab = (f.collaborators || []).map(n => S.data.cfs.find(c => c.toLowerCase() === String(n).toLowerCase().trim())).filter(Boolean);
+  let shop = e && e.program.shopping ? e.program.shopping.map(it => ({ ...it })) : (f.shopping || []).map(l => ({ item:l, qty:1, where:'', cost:'' }));
+  if(!shop.length) shop = [{ item:'', qty:1, where:'Walmart', cost:'' }];
+  return { title:f.title || (e ? e.title : '') || '', time:f.time || (e && e.time) || '', location:f.location || '', description:f.description || '', goals:f.goals || '',
+    shopping:shop, collaborators:[...new Set((collab.length ? collab : others).filter(n => n !== S.me))], wingDate: e && e.type === 'wing' ? e.date : '' };
+}
+function saveDraft(){
+  const box = $('#form'); if(!box || !S.data || !S.me || !S.sel) return;
+  const v = S.tab === 'post' ? readPost() : readProgram();
+  if(!v) return;
+  S.drafts[draftKey()] = v; LS.set('cf_draft_' + draftKey(), v);
+}
+function clearDraft(){ delete S.drafts[draftKey()]; try{ localStorage.removeItem('cf_draft_' + draftKey()); }catch(e){} }
+
+function programForm(list){
+  const box = $('#form');
+  const isNewWing = S.sel === 'new-wing';
+  const e = isNewWing ? null : list.find(x => x.id === S.sel);
+  if(!e && !isNewWing){ box.innerHTML = `<h2>Program form</h2><p class="lead">Nothing coming up with your name on it. If that's wrong, ask your ARD to check the schedule.</p>`; return; }
+  const isWing = isNewWing || e.type === 'wing';
+  const v = programStart(e);
+  const opts = list.map(x => `<label class="opt ${x.id === S.sel ? 'on' : ''}"><input type="radio" name="ev" value="${esc(x.id)}" ${x.id === S.sel ? 'checked' : ''}>
+      <span class="t"${x.id === S.sel ? ' style="font-weight:600"' : ''}>${esc(evName(x))} · ${esc(fmtDate(x.date))}</span><span class="r">${x.program.sent ? 'Sent · you can edit it' : money(x.budget).replace('.00', '') + ' budget'}</span></label>`).join('')
+    + (list.some(x => x.type === 'wing') ? '' : `<label class="opt ${isNewWing ? 'on' : ''}"><input type="radio" name="ev" value="new-wing" ${isNewWing ? 'checked' : ''}>
+      <span class="t"${isNewWing ? ' style="font-weight:600"' : ''}>Wing social · you pick the date</span><span class="r">${money(S.data.wingBudget || 50).replace('.00', '')} per CF</span></label>`);
+  const sentBy = e && e.program.sent ? `<div class="msg ok">Already sent${e.program.by ? ' by ' + esc(e.program.by.replace(' (CF site)', '')) : ''}${e.program.at ? ' · ' + esc(e.program.at) : ''}. Sending it again replaces it.</div>` : '';
+  box.innerHTML = `
+    <div><h2>Program form</h2><p class="lead">Send this at least a week before your event. Your ARD sees it on the staff site as soon as you submit.</p></div>
+    ${sentBy}
+    <div><p class="sec">1 · Which event?</p><div class="stack" style="gap:8px">${opts}</div></div>
+    <div><p class="sec">2 · About the program</p><div class="stack">
+      ${isWing ? `<div class="two"><div><label class="lbl" for="fDate">Date of your wing social</label><input class="in2" type="date" id="fDate" value="${esc(v.wingDate)}" min="${esc(today())}"></div>
+        <div><label class="lbl" for="fTime">Time</label><input class="in2" id="fTime" value="${esc(v.time)}" placeholder="8:00 – 9:00 pm"></div></div>` : ''}
+      <div><label class="lbl" for="fTitle">Program title</label><input class="in2" id="fTitle" value="${esc(v.title)}" placeholder="What residents will see on the poster"></div>
+      <div class="two">${isWing ? '' : `<div><label class="lbl" for="fTime">Time</label><input class="in2" id="fTime" value="${esc(v.time)}" placeholder="8:00 – 9:00 pm"></div>`}
+        <div${isWing ? ' style="grid-column:1/-1"' : ''}><label class="lbl" for="fLoc">Location</label><input class="in2" id="fLoc" value="${esc(v.location)}" placeholder="${esc(HALL_NAME)} lounge"></div></div>
+      <div><label class="lbl" for="fDesc">Description</label><textarea class="in2" id="fDesc" placeholder="What happens at the event">${esc(v.description)}</textarea></div>
+      <div><label class="lbl" for="fGoals">Learning outcomes / goals</label><textarea class="in2" id="fGoals" placeholder="What residents get out of it">${esc(v.goals)}</textarea></div>
+    </div></div>
+    <div><p class="sec">3 · Shopping list</p>
+      <div class="shop"><table><thead><tr><th style="padding-left:14px">Item</th><th style="width:70px">Qty</th><th style="width:120px">Where</th><th style="width:110px">Est. cost</th><th style="width:40px"><span style="position:absolute;left:-9999px">Remove</span></th></tr></thead>
+        <tbody id="shopRows">${v.shopping.map(shopRow).join('')}</tbody></table></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px">
+        <button class="dash" id="addItem">+ Add item</button><span id="shopTotal" style="font-size:14px"></span></div>
+      <div class="sub" style="margin-top:6px">Est. cost is for the whole line (all of that item). Your ARD compares prices on the staff site.</div></div>
+    <div><p class="sec">4 · Collaborators</p><div id="collab" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
+      ${isWing ? '<div class="sub" style="margin-top:8px">Pooling your wing social money with other CFs? Add them here: it becomes one group wing social.</div>' : ''}</div>
+    <div><p class="sec">5 · Poster</p>
+      <label class="drop" id="drop"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#59606a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <span id="dropMain" style="font-weight:600">Drop your poster here, or choose a file</span>
+        <span id="dropSub" class="sub">PDF, PNG or JPG, up to 10 MB. It goes straight into the print pile.</span>
+        <input type="file" id="poster" accept="application/pdf,image/png,image/jpeg"></label>
+      ${e && e.poster ? '<div class="sub" style="margin-top:8px">A poster is already in for this event. Choosing a new one replaces it.</div>' : ''}</div>
+    <div class="send"><button class="btn primary" id="send">${e && e.program.sent ? 'Send changes' : 'Submit program form'}</button>
+      <span class="sub">You can come back and edit it until the event.</span></div>`;
+  $$('input[name=ev]').forEach(r => r.onchange = () => { saveDraft(); S.sel = r.value; S.posterFile = null; renderProgram(); });
+  // Shopping list rows
+  const shopBox = $('#shopRows');
+  const total = () => {
+    const sum = $$('#shopRows tr').reduce((a, tr) => a + numOf(tr.querySelector('[data-k=cost]').value), 0);
+    const budget = isWing ? wingBudgetFor(1 + collabNow().length) : e.budget;
+    $('#shopTotal').innerHTML = `<b style="${budget && sum > budget ? 'color:#8f1d12' : ''}">${money(sum)}</b> <span class="sub">of ${money(budget).replace('.00', '')} budget${budget && sum > budget ? ' (over)' : ''}</span>`;
+  };
+  shopBox.oninput = total;
+  shopBox.onclick = ev => { const x = ev.target.closest('[data-rm]'); if(!x) return; x.closest('tr').remove(); if(!shopBox.children.length) shopBox.insertAdjacentHTML('beforeend', shopRow({ item:'', qty:1, where:'Walmart', cost:'' })); total(); };
+  $('#addItem').onclick = () => { shopBox.insertAdjacentHTML('beforeend', shopRow({ item:'', qty:1, where:'Walmart', cost:'' })); shopBox.lastElementChild.querySelector('input').focus(); total(); };
+  // Collaborators
+  let collab = v.collaborators.slice();
+  const collabNow = () => collab;
+  const drawCollab = () => {
+    const left = S.data.cfs.filter(n => n !== S.me && !collab.includes(n));
+    $('#collab').innerHTML = collab.map(n => `<span class="chip">${esc(n)}<button aria-label="Remove ${esc(n)}" data-un="${esc(n)}">×</button></span>`).join('') +
+      (left.length ? `<select class="dash" id="addCf" aria-label="Add a CF"><option value="">+ Add a CF</option>${left.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : '') +
+      (!collab.length ? '<span class="sub">Just you</span>' : '');
+    $$('[data-un]').forEach(b => b.onclick = () => { collab = collab.filter(n => n !== b.dataset.un); drawCollab(); total(); });
+    if($('#addCf')) $('#addCf').onchange = ev => { if(ev.target.value){ collab.push(ev.target.value); drawCollab(); total(); } };
+  };
+  drawCollab(); total();
+  S._collab = () => collab;
+  // Poster
+  const drop = $('#drop'), showFile = () => { if(S.posterFile){ $('#dropMain').textContent = S.posterFile.name; $('#dropSub').textContent = Math.max(1, Math.round(S.posterFile.size / 1024)) + ' KB · click to choose a different file'; } };
+  const takeFile = f => { if(!f) return; if(!/^(application\/pdf|image\/png|image\/jpeg)$/.test(f.type)){ toast('The poster has to be a PDF, PNG or JPG.', true); return; }
+    if(f.size > 10 * 1024 * 1024){ toast('That file is over 10 MB. Save a smaller copy first.', true); return; } S.posterFile = f; showFile(); };
+  $('#poster').onchange = ev => takeFile(ev.target.files[0]);
+  drop.ondragover = ev => { ev.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = ev => { ev.preventDefault(); drop.classList.remove('over'); takeFile(ev.dataTransfer.files[0]); };
+  showFile();
+  $('#send').onclick = () => sendProgram(e, isWing);
+}
+function shopRow(it){
+  const where = it.where && !STORES.includes(it.where) ? [it.where, ...STORES] : STORES;
+  return `<tr><td style="padding-left:8px"><input data-k="item" value="${esc(it.item)}" placeholder="Item" aria-label="Item"></td>
+    <td><input data-k="qty" type="number" min="1" value="${esc(it.qty || 1)}" aria-label="Quantity"></td>
+    <td><select data-k="where" aria-label="Where to buy it"><option value="">—</option>${where.map(s => `<option ${s === it.where ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td>
+    <td><input data-k="cost" inputmode="decimal" value="${esc(it.cost === '' || it.cost == null ? '' : '$' + numOf(it.cost).toFixed(2))}" placeholder="$0.00" aria-label="Estimated cost"></td>
+    <td><button class="xbtn" data-rm aria-label="Remove item">×</button></td></tr>`;
+}
+function readProgram(){
+  if(!$('#fTitle')) return null;
+  return { title:$('#fTitle').value, time:$('#fTime') ? $('#fTime').value : '', location:$('#fLoc').value, description:$('#fDesc').value, goals:$('#fGoals').value,
+    wingDate:$('#fDate') ? $('#fDate').value : '', collaborators:S._collab ? S._collab() : [],
+    shopping:$$('#shopRows tr').map(tr => ({ item:tr.querySelector('[data-k=item]').value.trim(), qty:Number(tr.querySelector('[data-k=qty]').value) || 1,
+      where:tr.querySelector('[data-k=where]').value, cost:tr.querySelector('[data-k=cost]').value.trim() })) };
+}
+function readAsBase64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(new Error('Could not read the poster file')); r.readAsDataURL(blob); }); }
+async function sendProgram(e, isWing){
+  if(S.busy) return;
+  const v = readProgram();
+  if(isWing && !v.wingDate){ toast('Pick the date of your wing social.', true); $('#fDate').focus(); return; }
+  if(!v.title.trim()){ toast('Give your program a title.', true); $('#fTitle').focus(); return; }
+  const form = { ...v, shopping:v.shopping.filter(it => it.item), kind: isWing ? 'wing' : e.type, eventId: e ? e.id : '' };
+  const btn = $('#send'); S.busy = true; btn.disabled = true;
+  btn.innerHTML = `<span class="spin"></span> ${S.posterFile ? 'Sending (the poster can take a few seconds)…' : 'Sending…'}`;
+  try{
+    const poster = S.posterFile ? { name:S.posterFile.name, mime:S.posterFile.type, data:await readAsBase64(S.posterFile) } : null;
+    const r = await api('cfProgram', { by:S.me, form, poster });
+    clearDraft(); S.posterFile = null;
+    toast('Program form sent. Thanks!');
+    await load();
+    if(r.eventId){ S.sel = r.eventId; renderProgram(); }
+  }catch(err){ toast(err.message, true); btn.disabled = false; btn.textContent = e && e.program.sent ? 'Send changes' : 'Submit program form'; }
+  finally{ S.busy = false; }
+}
+
+/* ---------- post-program form ---------- */
+function renderPost(){
+  const list = postList();
+  const due = list.filter(e => !myPost(e)).reverse(), done = list.filter(e => myPost(e)).reverse();
+  if(!S.sel || !list.find(e => e.id === S.sel)) S.sel = (due[0] || done[0] || {}).id || '';
+  const card = (e, isDone) => sideCard(e, e.id === S.sel, [isDone ? pill('ok', e.id === S.sel ? 'Sent · editing' : 'Sent') : e.id === S.sel ? pill('now', 'Filling out now') : pill('due', 'Due')]);
+  $('#app').innerHTML = `<main>
+    <aside><p class="sec">Events that need one</p>${due.map(e => card(e, false)).join('') || '<div class="sub">You\'re all caught up.</div>'}
+      ${done.length ? `<p class="sec" style="margin-top:12px">Already sent</p>${done.map(e => card(e, true)).join('')}` : ''}
+      <button class="linkish" id="allToggle" style="align-self:flex-start;margin-top:4px">${S.all ? 'Show only mine' : 'Not seeing your event? Show every event'}</button></aside>
+    <section class="panel" id="form"></section></main>`;
+  $$('[data-sel]').forEach(b => b.onclick = () => { saveDraft(); S.sel = b.dataset.sel; renderPost(); });
+  $('#allToggle').onclick = () => { saveDraft(); S.all = !S.all; S.sel = ''; renderPost(); };
+  postForm(list);
+}
+function postStart(e){
+  const dr = S.drafts[draftKey()] || LS.get('cf_draft_' + draftKey(), null);
+  if(dr) return dr;
+  const m = myPost(e) || {};
+  return { pillar:m.pillar || '', attended:m.attended || '', stayed:m.stayed || '', expectations:m.expectations || '', spent:m.spent || '', budgetChange:m.budgetChange || '',
+    roles:m.roles || '', teamwork:m.teamwork || '', goals:m.goals || '', successful:m.successful || '', improve:m.improve || '' };
+}
+function postForm(list){
+  const box = $('#form'), e = list.find(x => x.id === S.sel);
+  if(!e){ box.innerHTML = `<h2>Post-program form</h2><p class="lead">This opens after your event. Nothing to fill out yet.</p>`; return; }
+  const v = postStart(e), mine = myPost(e);
+  const pillars = S.data.pillars || [];
+  const pillarField = pillars.length
+    ? `<select class="in2" id="pPillar"><option value="">Pick one</option>${[...new Set([...pillars, v.pillar].filter(Boolean))].map(p => `<option ${p === v.pillar ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>`
+    : `<input class="in2" id="pPillar" value="${esc(v.pillar)}" placeholder="e.g. Community">`;
+  const others = (e.post || []).filter(r => r.name !== S.me);
+  const ta = (id, label, val) => `<div><label class="lbl" for="${id}">${label}</label><textarea class="in2" id="${id}">${esc(val)}</textarea></div>`;
+  box.innerHTML = `
+    <div><h2>Post-program form</h2><p class="lead">Fill this out after your event. It goes to the Results page your ARD and RD see.</p></div>
+    ${mine ? `<div class="msg ok">You sent this${mine.at ? ' on ' + esc(new Date(mine.at).toLocaleDateString(undefined, { month:'short', day:'numeric' })) : ''}. Sending it again replaces it.</div>` : ''}
+    <div class="info"><div style="flex:2 1 260px"><div class="sec" style="margin:0">Event</div>
+        <div style="font-size:16px;font-weight:600;margin-top:4px">${esc(evName(e))} · ${esc(fmtDate(e.date))}</div>
+        <div class="sub" style="margin-top:4px">Your name, hall and date are filled in for you.${others.length ? ' ' + esc(others.map(r => r.name).join(', ')) + ' already sent one too.' : ''}</div></div>
+      <div style="flex:1 1 180px"><label class="lbl" for="pPillar">Program pillar</label>${pillarField}</div></div>
+    <div><p class="sec">1 · Attendance</p><div class="stack">
+      <div class="two"><div><label class="lbl" for="pAtt">How many residents came?</label><input class="in2" id="pAtt" inputmode="numeric" value="${esc(v.attended)}">
+          ${e.checkins ? `<div class="sub" style="margin-top:6px">The attendance page counted ${e.checkins} check-in${e.checkins === 1 ? '' : 's'}.</div>` : ''}</div>
+        <div><label class="lbl" for="pStay">How many stayed the whole time?</label><input class="in2" id="pStay" inputmode="numeric" value="${esc(v.stayed)}"></div></div>
+      ${ta('pExp', 'Did attendance meet your expectations? What affected it?', v.expectations)}</div></div>
+    <div><p class="sec">2 · Budget</p><div class="stack">
+      <div class="two" style="align-items:end"><div><label class="lbl" for="pSpent">Total amount spent</label><input class="in2" id="pSpent" inputmode="decimal" value="${esc(v.spent)}" placeholder="$0.00"></div>
+        <div id="pBudget" style="font-size:14px;padding-bottom:12px"></div></div>
+      ${ta('pBud', 'Did anything change from what you budgeted?', v.budgetChange)}</div></div>
+    <div><p class="sec">3 · Collaboration</p><div class="stack">
+      ${ta('pRoles', 'Who was responsible for what?', v.roles)}
+      ${ta('pTeam', 'How was working with your collaborators?', v.teamwork)}</div></div>
+    <div><p class="sec">4 · Success</p><div class="stack">
+      <div><span class="lbl" id="goalsLbl">Did you meet your learning outcomes / goals?</span>
+        <div class="seg" role="group" aria-labelledby="goalsLbl">${['Yes', 'Partly', 'No'].map(g => `<button type="button" data-goal="${g}" aria-pressed="${v.goals === g}">${g}</button>`).join('')}</div></div>
+      ${ta('pWin', 'What made it successful?', v.successful)}
+      ${ta('pImp', 'What would you do differently next time?', v.improve)}</div></div>
+    <div class="send"><button class="btn primary" id="send">${mine ? 'Send changes' : 'Submit post-program form'}</button>
+      <span class="sub">Your ARD sees it on the Results page right away.</span></div>`;
+  $$('[data-goal]').forEach(b => b.onclick = () => $$('[data-goal]').forEach(x => x.setAttribute('aria-pressed', String(x === b))));
+  const budgetLine = () => {
+    const spent = $('#pSpent').value.trim(), n = numOf(spent), b = e.budget;
+    $('#pBudget').innerHTML = !spent || !b ? (b ? `<span class="sub">Budget: ${money(b).replace('.00', '')}</span>` : '') :
+      n <= b ? `<b>${money(b - n)} under</b> <span class="sub">the ${money(b).replace('.00', '')} budget</span>` : `<b style="color:#8f1d12">${money(n - b)} over</b> <span class="sub">the ${money(b).replace('.00', '')} budget</span>`;
+  };
+  $('#pSpent').oninput = budgetLine; budgetLine();
+  $('#send').onclick = () => sendPost(e);
+}
+function readPost(){
+  if(!$('#pAtt')) return null;
+  const g = $$('[data-goal]').find(b => b.getAttribute('aria-pressed') === 'true');
+  return { pillar:$('#pPillar').value, attended:$('#pAtt').value, stayed:$('#pStay').value, expectations:$('#pExp').value, spent:$('#pSpent').value, budgetChange:$('#pBud').value,
+    roles:$('#pRoles').value, teamwork:$('#pTeam').value, goals:g ? g.dataset.goal : '', successful:$('#pWin').value, improve:$('#pImp').value };
+}
+async function sendPost(e){
+  if(S.busy) return;
+  const v = readPost();
+  if(!v.attended.trim()){ toast('Say how many residents came.', true); $('#pAtt').focus(); return; }
+  const btn = $('#send'); S.busy = true; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Sending…';
+  try{
+    await api('cfPost', { by:S.me, form:{ ...v, eventId:e.id } });
+    clearDraft(); toast('Post-program form sent. Thanks!');
+    await load();
+  }catch(err){ toast(err.message, true); btn.disabled = false; btn.textContent = myPost(e) ? 'Send changes' : 'Submit post-program form'; }
+  finally{ S.busy = false; }
+}
+
+window.addEventListener('beforeunload', saveDraft);
+$('#lock').onclick = () => { saveDraft(); LS.set('ep_attcode_cf', ''); S.data = null; lockScreen(); };
+
+/* ---------- demo mode (no API_URL): sample events, kept in this browser ---------- */
+function demoState(){
+  let d = LS.get('cf_demo', null);
+  if(d) return d;
+  const t = todayStr(), mk = (id, type, off, cfs, extra = {}) => ({ id, type, kind:KINDS[type], title:'', date:addDays(t, off), time:type === 'mnd' ? '7:30 PM' : '8:00 PM', quarterId:'demo-q', cfs,
+    budget:type === 'mnd' ? 130 : type === 'ww' ? 80 : 50 * cfs.length, poster:false, checkins:0, program:{ sent:false, by:'', at:'', fields:null, shopping:null }, post:[], postMine:[], ...extra });
+  d = { today:t, hallName:HALL_NAME, quarter:{ id:'demo-q', name:'This quarter', start:addDays(t, -30), end:addDays(t, 50) }, cfs:['Anjie', 'Emerson', 'Claire', 'Colin', 'Mia', 'Kenna'],
+    wingBudget:50, pillars:['Community', 'Social', 'Wellness'],
+    events:[
+      mk('d-mnd1', 'mnd', -4, ['Anjie', 'Emerson'], { title:'Sundae Bar', checkins:31, poster:true, program:{ sent:true, by:'Anjie (CF site)', at:'', fields:{ title:'Sundae Bar', time:'7:30 PM', location:'Lounge', description:'Make-your-own sundaes.', goals:'Meet your floor.', collaborators:['Emerson'] },
+        shopping:[{ item:'Vanilla ice cream', qty:4, where:'Walmart', cost:15.92 }, { item:'Sprinkles', qty:2, where:'Amazon', cost:9.98 }] } }),
+      mk('d-ww1', 'ww', -2, ['Mia']),
+      mk('d-ww2', 'ww', 5, ['Anjie']),
+      mk('d-mnd2', 'mnd', 10, ['Colin', 'Kenna']),
+      mk('d-ww3', 'ww', 19, ['Emerson', 'Claire'])
+    ] };
+  LS.set('cf_demo', d); return d;
+}
+function demoApi(action, p){
+  if(LS.get('ep_attcode_cf', '') !== 'demo123') return Promise.reject(new Error('That code isn\'t right. In this demo it\'s demo123.'));
+  const d = demoState();
+  const wait = v => new Promise(r => setTimeout(() => r({ ok:true, ...v }), 350));
+  if(action === 'cfLoad'){ d.today = todayStr(); return wait(JSON.parse(JSON.stringify(d))); }
+  if(action === 'cfProgram'){
+    const f = p.form; let e = d.events.find(x => x.id === f.eventId);
+    if(f.kind === 'wing' && !e){ const team = [p.by, ...f.collaborators];
+      e = { id:'d-wing-' + Date.now(), type:'wing', kind:KINDS.wing, title:'', date:f.wingDate, time:f.time, quarterId:'demo-q', cfs:team, budget:50 * team.length, poster:false, checkins:0, program:{}, post:[], postMine:[] }; d.events.push(e); }
+    if(f.kind === 'wing'){ e.date = f.wingDate; e.cfs = [p.by, ...f.collaborators]; e.budget = 50 * e.cfs.length; e.time = f.time; }
+    e.title = f.title;
+    e.program = { sent:true, by:p.by + ' (CF site)', at:'just now', fields:{ title:f.title, time:f.time, location:f.location, description:f.description, goals:f.goals, collaborators:f.collaborators }, shopping:f.shopping };
+    if(p.poster) e.poster = true;
+    LS.set('cf_demo', d); return wait({ eventId:e.id });
+  }
+  if(action === 'cfPost'){
+    const e = d.events.find(x => x.id === p.form.eventId);
+    e.postMine = (e.postMine || []).filter(r => r.by !== p.by).concat([{ ...p.form, by:p.by, at:new Date().toISOString() }]);
+    e.post = (e.post || []).filter(r => r.name !== p.by).concat([{ name:p.by, at:'just now', site:true }]);
+    LS.set('cf_demo', d); return wait({});
+  }
+  return Promise.reject(new Error('Unknown action'));
+}
+
+$('#hall').textContent = HALL_NAME; document.title = HALL_NAME + ' · CF site';
+if(LS.get('ep_attcode_cf', '')) load().catch(e => { if(/code/i.test(e.message)) LS.set('ep_attcode_cf', ''); lockScreen(e.message); });
+else lockScreen();
+</script>
+</body>
+</html>
