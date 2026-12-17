@@ -83,10 +83,16 @@
   .chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
   nav button:hover,nav button.on{background:var(--card)} .said-one{background:#e2e5e9} .bar{background:#cfd4da}
   .msg.info{background:#d6dde6} .msg.bad,.rate.didnt{background:#f0d6d2} .rate.mixed{background:#efe2c6} .rate.worked{background:var(--ok-bg)} .rate.none{background:#e2e5e9}
+  .hdrbtn{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 12px;font-weight:600;cursor:pointer}
+  .hdrbtn:hover{background:rgba(255,255,255,.22)}
+  .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+  .htile{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#e2e5e9}
+  .htop{display:flex;gap:10px;align-items:center;font-size:13px}
+  .hbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1><small id="sup">Residence Life</small>Events across all halls</h1><select id="quarter" aria-label="Quarter"></select></div></header>
+<header><div class="wrap"><h1><small id="sup">Residence Life</small>Events across all halls</h1><button class="hdrbtn" id="hallSites" title="Every hall's staff and attendance pages">🏠 Hall sites</button><select id="quarter" aria-label="Quarter"></select></div></header>
 <div class="wrap"><div class="layout"><nav id="nav"></nav><main id="app"><div class="card empty"><span class="spin"></span> Loading every hall…</div></main></div></div>
 <script>
 /* ============================================================
@@ -141,7 +147,7 @@ function hallList(){
   const built = CONFIG.HALLS.filter(h => !hidden.includes(h.api || h.name)).map(h => { const x = extra.find(e => same(e.name, h.name)); return x ? { ...h, ...x, site: x.site || h.site } : { ...h, built:true }; });
   return [...built, ...extra.filter(e => !CONFIG.HALLS.some(h => same(h.name, e.name)))];
 }
-const S = { halls:[], tab: LS.get('halls_tab', 'overview'), quarter:'', f:{ hall:'', kind:'', when:'past', rating:'', sort:'date' } };
+const S = { halls:[], tab: LS.get('halls_tab', 'overview') === 'halls' ? 'settings' : LS.get('halls_tab', 'overview'), quarter:'', f:{ hall:'', kind:'', when:'past', rating:'', sort:'date' } };
 
 /* ---------------- Loading each hall ---------------- */
 async function fetchHall(h){
@@ -252,10 +258,11 @@ function render(){
   if(!qs.find(q => q.name === S.quarter)) S.quarter = pickQuarter(qs);
   $('#quarter').innerHTML = qs.length ? qs.map(q => `<option ${q.name === S.quarter ? 'selected' : ''}>${esc(q.name)}</option>`).join('') : '<option>No quarters yet</option>';
   $('#quarter').onchange = e => { S.quarter = e.target.value; render(); };
-  const tabs = [['overview', 'Overview'], ['events', 'Events'], ['results', 'Results'], ['halls', 'Halls']];
+  const tabs = [['overview', 'Overview'], ['events', 'Events'], ['results', 'Results'], ['settings', 'Settings']];
   $('#nav').innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('');
   document.querySelectorAll('#nav [data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; LS.set('halls_tab', S.tab); render(); });
-  ({ overview: renderOverview, events: renderEvents, results: renderResults, halls: renderHalls })[S.tab]();
+  ({ overview: renderOverview, events: renderEvents, results: renderResults, settings: renderHalls })[S.tab]();
+  $('#hallSites').onclick = () => { S.tab = 'settings'; LS.set('halls_tab', S.tab); render(); const d = document.getElementById('hallDir'); if(d) d.scrollIntoView({ block:'start' }); };
 }
 function statusNote(){
   const notset = S.halls.filter(H => H.status === 'notset');
@@ -384,8 +391,18 @@ function renderResults(){
 function renderHalls(){
   const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
   const list = JSON.stringify(hallList().filter(h => h.api !== 'demo').map(({ name, api, site }) => ({ name, api: api || '', site: site || '' })), null, 2);
+  const attOf = site => String(site || '').replace(/admin\.html(\?.*)?$/, 'attendance.html');
+  const short = H => H.status === 'ok' ? '<span class="yes">✓ Connected</span>' : H.status === 'notset' ? '<span class="muted">Not connected yet</span>'
+    : H.status === 'loading' || H.status === 'cached' ? '<span class="muted">Loading…</span>' : '<span style="color:#8f1d12">Couldn\'t reach it</span>';
   $('#app').innerHTML = `
-    <div class="card section"><h2>Halls on this page</h2><div class="twrap"><table class="t">
+    <div class="card section" id="hallDir"><h2>Hall websites</h2>
+      <p class="sub" style="margin-top:0">Each hall's own site. The <b>staff page</b> is for the ARD and RD; the <b>attendance page</b> is the one CFs use to check residents in at events.</p>
+      <div class="hgrid">${S.halls.map(H => H.cfg.site ? `<div class="htile"><div class="htop">${hallTag(H)} ${short(H)}</div>
+        <div class="hbtns"><a class="btn small primary" href="${esc(H.cfg.site)}" target="_blank" rel="noopener">Staff page ↗</a>
+          <a class="btn small" href="${esc(attOf(H.cfg.site))}" target="_blank" rel="noopener">Attendance page ↗</a>
+          <button class="btn small" data-copy="${esc(H.cfg.name + '\nStaff page: ' + H.cfg.site + '\nAttendance page: ' + attOf(H.cfg.site))}" title="Copy both links">Copy links</button></div></div>`
+        : `<div class="htile"><div class="htop">${hallTag(H)} ${short(H)}</div><div class="sub" style="margin-top:10px">No site link yet. Add it under "Connect or add a hall" below.</div></div>`).join('')}</div></div>
+    <div class="card section"><h2>Connection status</h2><div class="twrap"><table class="t">
       <tr><th>Hall</th><th>Status</th><th>Events</th><th>Residents</th><th></th></tr>
       ${S.halls.map(H => { const d = H.data, v = d && d.backend || 0;
         const status = H.status === 'notset' ? `<span class="muted">Not connected yet</span><div class="sub">Add its Apps Script link below${H.cfg.site ? ', and in its admin.html and attendance.html' : ''}.</div>` : H.status === 'ok' ? `<span class="yes">✓ Loaded</span> <span class="sub">${ago(H.at)}</span>` : H.status === 'loading' || H.status === 'cached' ? '<span class="spin"></span> Loading…'
@@ -406,6 +423,9 @@ function renderHalls(){
       <textarea id="hList" rows="6" style="width:100%;font:12px ui-monospace,Menlo,monospace" readonly>HALLS: ${esc(list)},</textarea>
       <button class="btn small" id="copyList" style="margin-top:6px">Copy</button></div>`}`;
   $('#reload').onclick = () => loadAll();
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const t = b.dataset.copy;
+    try{ await navigator.clipboard.writeText(t); }catch(e){ const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); }
+    toast('Copied ' + t.split('\n')[0] + '\'s links'); });
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
     const api = b.dataset.rm;
     if(!confirm('Take this hall off this page? (Its own site and data aren\'t touched.)')) return;
