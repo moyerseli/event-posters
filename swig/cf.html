@@ -120,6 +120,7 @@
     .shop td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);margin:0 0 2px 6px}
     .irow{flex-wrap:wrap} .irow input{flex-basis:100%}
     .shop tr.ppan td{border:0;padding:0 10px 6px}
+    .shop.ret table{display:table} .shop.ret thead{display:table-header-group} .shop.ret tbody{display:table-row-group} .shop.ret tr{display:table-row} .shop.ret td,.shop.ret th{display:table-cell;padding:8px 6px}
     .opt2{gap:10px;padding:10px;align-items:flex-start} .opt2 .pr{min-width:0}
   }
 </style>
@@ -519,13 +520,30 @@ function postStart(e){
   const dr = S.drafts[draftKey()] || LS.get('cf_draft_' + draftKey(), null);
   if(dr) return dr;
   const m = myPost(e) || {};
+  let returns = []; try{ returns = m.returns ? JSON.parse(m.returns) : []; }catch(err){}
   return { pillar:m.pillar || '', attended:m.attended || '', stayed:m.stayed || '', expectations:m.expectations || '', spent:m.spent || '', budgetChange:m.budgetChange || '',
-    roles:m.roles || '', teamwork:m.teamwork || '', goals:m.goals || '', successful:m.successful || '', improve:m.improve || '' };
+    roles:m.roles || '', teamwork:m.teamwork || '', goals:m.goals || '', successful:m.successful || '', improve:m.improve || '', returns };
+}
+// The shopping list from this event's program form: [{ item, qty, cost (whole line), detail }].
+function plannedItems(e){
+  const pr = e.program || {};
+  if(Array.isArray(pr.shopping) && pr.shopping.length)
+    return pr.shopping.filter(x => x && x.item).map(x => ({ item:x.item, qty:Math.max(1, Math.round(Number(x.qty) || 1)), cost:numOf(x.cost),
+      detail:[x.product && x.product.title, x.where].filter(Boolean).join(' · ') }));
+  return [].concat((pr.fields && pr.fields.shopping) || []).map(line => {
+    line = String(line || '').trim(); if(!line) return null;
+    const qm = line.match(/\sx\s?(\d+)\b/i), qty = qm ? Math.max(1, Number(qm[1])) : 1;
+    const pm = [...line.matchAll(/\$\s?(\d+(?:\.\d+)?)/g)].pop(), price = pm ? Number(pm[1]) : 0;
+    const each = pm && /each/i.test(line.slice(pm.index));
+    return { item: line.split(/\s[—–-]\s/)[0].replace(/\sx\s?\d+\b/i, '').trim() || line, qty, cost: each ? price * qty : price, detail:'' };
+  }).filter(Boolean);
 }
 function postForm(list){
   const box = $('#form'), e = list.find(x => x.id === S.sel);
   if(!e){ box.innerHTML = `<h2>Post-program form</h2><p class="lead">This opens after your event. Nothing to fill out yet.${S.postAny ? '' : ' To try it out now, tick <b>Test run</b> on the left.'}</p>`; return; }
-  const v = postStart(e), mine = myPost(e);
+  const v = postStart(e), mine = myPost(e), planned = plannedItems(e);
+  const backOf = it => (v.returns || []).find(x => x.item === it.item);
+  S._planned = planned;
   const pillars = S.data.pillars || [];
   const pillarField = pillars.length
     ? `<select class="in2" id="pPillar"><option value="">Pick one</option>${[...new Set([...pillars, v.pillar].filter(Boolean))].map(p => `<option ${p === v.pillar ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>`
@@ -545,6 +563,15 @@ function postForm(list){
         <div><label class="lbl" for="pStay">How many stayed the whole time?</label><input class="in2" id="pStay" inputmode="numeric" value="${esc(v.stayed)}"></div></div>
       ${ta('pExp', 'Did attendance meet your expectations? What affected it?', v.expectations)}</div></div>
     <div><p class="sec">2 · Budget</p><div class="stack">
+      ${planned.length ? `<div><span class="lbl">Anything you didn't use and are returning?</span>
+        <div class="sub" style="margin:-2px 0 8px">This is the shopping list from your program form. Tick what's going back and it comes off your total.</div>
+        <div class="shop ret"><table style="min-width:0"><thead><tr><th style="width:1%;padding-left:12px">Returning</th><th>Item</th><th style="width:190px">Qty</th><th style="width:90px;text-align:right;padding-right:12px">Cost</th></tr></thead><tbody>
+        ${planned.map((it, i) => { const r = backOf(it); return `<tr data-ret="${i}"><td style="padding-left:14px"><input type="checkbox" data-back ${r ? 'checked' : ''} aria-label="Returning ${esc(it.item)}" style="width:18px;height:18px"></td>
+          <td><b style="font-weight:500">${esc(it.item)}</b>${it.detail ? `<div class="sub">${esc(it.detail)}</div>` : ''}</td>
+          <td>${it.qty > 1 ? `<span class="retq" style="white-space:nowrap;${r ? '' : 'display:none'}">returning <input type="number" data-bq min="1" max="${it.qty}" value="${r ? Math.min(it.qty, r.qty) : it.qty}" style="width:58px;display:inline-block;border:1px solid var(--edge);background:#fff"> of ${it.qty}</span><span class="allq" style="${r ? 'display:none' : ''}">${it.qty}</span>` : '1'}</td>
+          <td style="text-align:right;padding-right:12px">${it.cost ? money(it.cost) : '<span class="sub">—</span>'}</td></tr>`; }).join('')}
+        </tbody></table></div>
+        <div id="pRetSum" class="sub" style="margin-top:8px"></div></div>` : ''}
       <div class="two" style="align-items:end"><div><label class="lbl" for="pSpent">Total amount spent</label><input class="in2" id="pSpent" inputmode="decimal" value="${esc(v.spent)}" placeholder="$0.00"></div>
         <div id="pBudget" style="font-size:14px;padding-bottom:12px"></div></div>
       ${ta('pBud', 'Did anything change from what you budgeted?', v.budgetChange)}</div></div>
@@ -564,14 +591,38 @@ function postForm(list){
     $('#pBudget').innerHTML = !spent || !b ? (b ? `<span class="sub">Budget: ${money(b).replace('.00', '')}</span>` : '') :
       n <= b ? `<b>${money(b - n)} under</b> <span class="sub">the ${money(b).replace('.00', '')} budget</span>` : `<b style="color:#8f1d12">${money(n - b)} over</b> <span class="sub">the ${money(b).replace('.00', '')} budget</span>`;
   };
-  $('#pSpent').oninput = budgetLine; budgetLine();
+  // Returns: planned total minus what's going back fills in the total spent, until the CF types their own number.
+  const plannedSum = planned.reduce((a, it) => a + it.cost, 0);
+  let auto = !v.spent || (planned.length && numOf(v.spent) === Math.round((plannedSum - returnsSum(readReturns(planned))) * 100) / 100);
+  const retChanged = () => {
+    const back = readReturns(planned), off = returnsSum(back);
+    if($('#pRetSum')) $('#pRetSum').innerHTML = plannedSum ? `Planned ${money(plannedSum)}${off ? ` − returning <b>${money(off)}</b>` : ''} = <b>${money(plannedSum - off)}</b>${auto ? ' (filled in below)' : ' · your total below is what you typed'}` : '';
+    if(auto && plannedSum){ $('#pSpent').value = money(plannedSum - off); budgetLine(); }
+  };
+  $$('[data-ret]').forEach(tr => {
+    const cb = tr.querySelector('[data-back]'), q = tr.querySelector('[data-bq]');
+    cb.onchange = () => { const a = tr.querySelector('.retq'), b = tr.querySelector('.allq'); if(a){ a.style.display = cb.checked ? '' : 'none'; b.style.display = cb.checked ? 'none' : ''; } retChanged(); };
+    if(q) q.oninput = retChanged;
+  });
+  $('#pSpent').oninput = () => { auto = !$('#pSpent').value.trim(); budgetLine(); retChanged(); };
+  budgetLine(); retChanged();
   $('#send').onclick = () => sendPost(e);
 }
+// What's ticked as going back: [{ item, qty, value }], value = that many of the item at its planned cost.
+function readReturns(planned){
+  return $$('[data-ret]').map(tr => {
+    const it = planned[Number(tr.dataset.ret)]; if(!it || !tr.querySelector('[data-back]').checked) return null;
+    const q = tr.querySelector('[data-bq]'), n = q ? Math.max(1, Math.min(it.qty, Math.round(Number(q.value) || it.qty))) : it.qty;
+    return { item: it.item, qty: n, value: Math.round((it.cost / it.qty) * n * 100) / 100 };
+  }).filter(Boolean);
+}
+const returnsSum = list => list.reduce((a, x) => a + (Number(x.value) || 0), 0);
 function readPost(){
   if(!$('#pAtt')) return null;
   const g = $$('[data-goal]').find(b => b.getAttribute('aria-pressed') === 'true');
   return { pillar:$('#pPillar').value, attended:$('#pAtt').value, stayed:$('#pStay').value, expectations:$('#pExp').value, spent:$('#pSpent').value, budgetChange:$('#pBud').value,
-    roles:$('#pRoles').value, teamwork:$('#pTeam').value, goals:g ? g.dataset.goal : '', successful:$('#pWin').value, improve:$('#pImp').value };
+    roles:$('#pRoles').value, teamwork:$('#pTeam').value, goals:g ? g.dataset.goal : '', successful:$('#pWin').value, improve:$('#pImp').value,
+    returns: S._planned ? readReturns(S._planned) : [] };
 }
 async function sendPost(e){
   if(S.busy) return;
@@ -632,7 +683,7 @@ function demoApi(action, p){
   }
   if(action === 'cfPost'){
     const e = d.events.find(x => x.id === p.form.eventId);
-    e.postMine = (e.postMine || []).filter(r => r.by !== p.by).concat([{ ...p.form, by:p.by, at:new Date().toISOString() }]);
+    e.postMine = (e.postMine || []).filter(r => r.by !== p.by).concat([{ ...p.form, returns: p.form.returns && p.form.returns.length ? JSON.stringify(p.form.returns) : '', by:p.by, at:new Date().toISOString() }]);
     e.post = (e.post || []).filter(r => r.name !== p.by).concat([{ name:p.by, at:'just now', site:true }]);
     LS.set('cf_demo', d); return wait({});
   }

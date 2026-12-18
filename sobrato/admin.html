@@ -1473,7 +1473,8 @@ const POST_LABELS = { date:'Program date', name:'CF name', email:'Email', hall:'
   attended:'How many attended', stayed:'How many stayed the whole time', expectations:'Attendance vs. expectations', spent:'Total spent',
   budgetChange:'Budget change, and why', partner:'Partner', roles:'Who did what', teamwork:'Working with collaborators',
   goals:'Goals met?', successful:'What went well', improve:'What they\'d do differently' };
-const POST_SECTIONS = [['Attendance', ['expectations']], ['Budget', ['budgetChange']], ['Collaboration', ['partner', 'roles', 'teamwork']], ['Success', ['goals', 'successful', 'improve']]];
+const POST_EXTRA = { returns:'Not used, going back' };   // CF site only (no Google Form column)
+const POST_SECTIONS = [['Attendance', ['expectations']], ['Budget', ['returns', 'budgetChange']], ['Collaboration', ['partner', 'roles', 'teamwork']], ['Success', ['goals', 'successful', 'improve']]];
 const RATINGS = { worked:'Worked', mixed:'Mixed', didnt:'Didn\'t work' };
 function numIn(s){
   const t = String(s == null ? '' : s).replace(/,/g, '');
@@ -1609,7 +1610,7 @@ function resultRow({ e, r, rt }){
   const title = e.title || formFields(e).title || (r.rs.find(x => x.title) || {}).title || eventName(e);
   const resp = r.rs.map(x => `<div class="said-one"><div class="sub"><b>${esc(x.cf || x.name || 'Someone')}</b>${x.at ? ' · sent ' + esc(x.at) : ''}${x.manual ? ` · matched by hand · <a href="#" data-unlink="${esc(x.key)}">undo</a>` : ''}</div>
       <div class="qa-grid">${['attended', 'stayed', 'spent'].filter(k => x.answers[k]).map(k => `<div><span>${POST_LABELS[k]}</span>${esc(x.answers[k])}</div>`).join('')}</div>
-      ${POST_SECTIONS.map(([sec, ks]) => { const items = ks.filter(k => x.answers[k]); return items.length ? `<h4>${sec}</h4>${items.map(k => `<div class="qa"><span>${POST_LABELS[k]}</span>${esc(x.answers[k])}</div>`).join('')}` : ''; }).join('')}
+      ${POST_SECTIONS.map(([sec, ks]) => { const items = ks.filter(k => x.answers[k]); return items.length ? `<h4>${sec}</h4>${items.map(k => `<div class="qa"><span>${POST_LABELS[k] || POST_EXTRA[k]}</span>${esc(x.answers[k])}</div>`).join('')}` : ''; }).join('')}
       ${x.other.length ? `<h4>Other answers</h4>${x.other.map(([qn, a]) => `<div class="qa"><span>${esc(qn)}</span>${esc(a)}</div>`).join('')}` : ''}</div>`).join('');
   const open = (S.resOpen || {})[e.id];
   return `<div class="card res ${r.rs.length ? '' : 'noform'}" id="res-${esc(e.id)}">
