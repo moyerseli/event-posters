@@ -289,6 +289,24 @@
   .nowbar .dot{box-shadow:0 0 0 4px #e8cdd1}
   .store.walmart{background:#d6e3f2;color:#0b5cad} .store.amazon{background:var(--warn-bg);color:var(--warn)}
   .store.target{background:#f0d6d2;color:#7f1a10} .store{background:#e2e5e9;color:#3a4048}
+  .nbadge{display:inline-block;min-width:20px;text-align:center;background:var(--accent,#7a1f2b);color:#fff;border-radius:99px;padding:0 7px;font-size:12px;line-height:20px;margin-left:6px}
+  .rv{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin:4px 0 2px;text-decoration:none}
+  .rv.pending{background:#f1e2c6;color:#7a4a06} .rv.approved{background:#d3e6d8;color:#1d5a32} .rv.denied{background:#f0d6d2;color:#8f1d12}
+  .apcard{display:flex;flex-direction:column;gap:14px;margin-bottom:14px}
+  .aphead{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+  .aphead .t{flex:1 1 320px} .aphead h3{margin:0;font-size:19px}
+  .apgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .apgrid .k{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+  .apgrid .v{font-size:14px;line-height:1.5;white-space:pre-line;margin-bottom:12px}
+  .aplist{border:1px solid var(--line);border-radius:10px;background:var(--field,#f6f7f8);font-size:14px}
+  .aplist div{display:flex;justify-content:space-between;gap:10px;padding:7px 12px;border-top:1px solid var(--line)} .aplist div:first-child{border-top:0}
+  .aplist img{width:28px;height:28px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:4px;margin-right:8px;vertical-align:middle}
+  .apacts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}
+  .btn.ok{background:#1d5a32;border-color:#1d5a32;color:#fff} .btn.no{color:#8f1d12}
+  .denybox{display:flex;flex-direction:column;gap:8px;padding:14px;border:2px solid #8f1d12;border-radius:12px;background:var(--field,#f6f7f8)}
+  .decided{padding:10px 14px;border-radius:10px;font-size:14px}
+  .decided.approved{background:#d3e6d8;color:#123d22} .decided.denied{background:#f0d6d2;color:#5e130b}
+  @media (max-width:760px){ .apgrid{grid-template-columns:minmax(0,1fr)} }
   .cfpick{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;background:#d3e6d8;color:#1d5a32;margin-right:6px;vertical-align:1px}
   .pthumb{float:left;width:44px;height:44px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;margin:0 10px 4px 0}
   .ev.flash{outline-color:#f0b429}
@@ -646,6 +664,7 @@ async function demoApi(action, p){
         'clear cups and spoons': { at, walmart:[P('walmart','Clear Plastic Dessert Cups with Spoons, 50 ct',9.97)], amazon:[P('amazon','50 Pack 9 oz Clear Dessert Cups with Spoons',11.99)] },
         'napkins': { at, walmart:[P('walmart','Great Value Everyday Napkins, 250 ct',2.97)], amazon:[] } };
       const aisles = { '101': { aisle:'A14', store:'Sample Supercenter' }, '103': { aisle:'B7', store:'Sample Supercenter' }, '104': { aisle:'H22', store:'Sample Supercenter' }, '105': { aisle:'B3', store:'Sample Supercenter' } };
+      Object.keys(forms).forEach(id => { if((forms[id].responses||[]).length) forms[id].review = (s.approvals||{})[id] || { status:'pending' }; });
       return ok({ role:'admin', demo:true, quarters:s.quarters, events:s.events, cfs:s.cfs, forms, shopping: { picks:(s.shopping||{}).picks||{}, prices, aisles }, post: demoPost(s), reviews: s.reviews || {},
         checkins: (s.att && s.att.attendance || []).reduce((m, a) => (m[a.eventId] = (m[a.eventId] || 0) + 1, m), {}) , settings: { ...s.settings, attCodeSet: !!(s.att && s.att.code) } });
     }
@@ -711,6 +730,9 @@ async function demoApi(action, p){
       if(p.here !== false) A.attendance.push({ eventId:p.eventId, residentId:id, at:new Date().toISOString(), by:p.by || '' });
       demoSave(s); return ok({ residentId:id, added });
     }
+    case 'review': { s.approvals = s.approvals || {};
+      if(p.status) s.approvals[p.eventId] = { status:p.status, note:p.note || '', by:p.by || '', at:new Date().toISOString() }; else delete s.approvals[p.eventId];
+      demoSave(s); return ok({ review: s.approvals[p.eventId] || { status:'pending' }, emailed:0 }); }
     case 'saveReview': { s.reviews = s.reviews || {}; const r = { ...(s.reviews[p.id] || {}) }; if('rating' in p) r.rating = p.rating || ''; if('note' in p) r.note = p.note || '';
       if(r.rating || r.note) s.reviews[p.id] = r; else delete s.reviews[p.id]; demoSave(s); return ok(); }
     case 'linkPost': { s.postLinks = s.postLinks || {}; if(p.eventId) s.postLinks[p.key] = p.eventId; else delete s.postLinks[p.key]; demoSave(s); return ok(); }
@@ -759,7 +781,9 @@ function typeClass(e){ return e.type === 'wing' ? 'wing' : CONFIG.EVENT_TYPES[e.
 // Program form answers by event id (each page sets this after loading).
 let FORMS = {};
 const FORM_FIELDS = [['time','Time'], ['location','Location'], ['description','Description'], ['goals','Learning outcomes / goals'], ['shopping','Estimated cost + shopping list'], ['collaborators','Collaborators']];
-function formFields(e){ const f = FORMS[e.id]; return (f && f.responses && f.responses[0] && f.responses[0].fields) || {}; }
+// The newest response for an event (a CF who sends the form again replaces what they sent before).
+function newestResp(f){ const rs = (f && f.responses) || []; return rs.length ? rs.reduce((a, b) => (b.ts || 0) > (a.ts || 0) ? b : a) : null; }
+function formFields(e){ const r = newestResp(FORMS[e.id]); return (r && r.fields) || {}; }
 // Name shown for an event: the name typed in Edit, else the program title from the form, else the kind of event.
 function eventName(e){ return e.title || formFields(e).title || typeInfo(e).name; }
 // The kind of event (e.g. Monday Night Dessert) when the event also has its own name (e.g. Mud Cup Social).
@@ -1089,7 +1113,8 @@ function render(){
   $('#quarterSel').style.display = '';
   // CFs and Quarters live inside Settings: the side menu shows Settings, and Settings has its own row of sub-tabs.
   const subs = [['settings','Site'], ['cfs','CFs'], ['quarters','Quarters']];
-  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['shopping','Shopping'], ['results','Results'], ['residents','Residents'], ['settings','Settings']] : [])];
+  const waiting = isAdmin() ? S.events.filter(e => reviewOf(e) && reviewOf(e).status === 'pending').length : 0;
+  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['approvals', `Approvals${waiting ? ` <span class="nbadge">${waiting}</span>` : ''}`], ['shopping','Shopping'], ['results','Results'], ['residents','Residents'], ['settings','Settings']] : [])];
   const inSettings = subs.some(t => t[0] === S.tab);
   if(!tabs.find(t=>t[0]===S.tab) && !(inSettings && isAdmin())) S.tab = 'schedule';
   const menuOn = k => k === S.tab || (k === 'settings' && inSettings);
@@ -1104,7 +1129,91 @@ function render(){
     </div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
   document.body.classList.toggle('wide', S.tab === 'schedule');
-  ({ schedule: renderSchedule, shopping: renderShopping, results: renderResults, residents: renderResidents, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
+  ({ schedule: renderSchedule, approvals: renderApprovals, shopping: renderShopping, results: renderResults, residents: renderResidents, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
+}
+
+/* ---------------- Approvals tab ---------------- */
+// Every program form waits here until the ARD or RD approves or denies it. Denying needs a reason, which the CF
+// sees on the CF site (and gets by email). When a CF changes a form or sends it again, it comes back to Waiting.
+document.addEventListener('click', ev => { const a = ev.target.closest('[data-goap]'); if(!a) return; ev.preventDefault();
+  const e = S.events.find(x => x.id === a.dataset.goap), r = e && reviewOf(e); S.tab = 'approvals'; S.apFilter = r ? r.status : 'pending'; render();
+  setTimeout(() => { const c = document.querySelector(`.apcard[data-id="${CSS.escape(a.dataset.goap)}"]`); if(c) c.scrollIntoView({ block:'start' }); }, 0); });
+function reviewOf(e){ const f = S.forms[e.id]; if(!f || !(f.responses||[]).length) return null; return f.review || { status:'pending' }; }
+const shortDay = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); };
+function reviewPill(e){
+  const r = reviewOf(e); if(!r || !isAdmin()) return '';
+  const label = r.status === 'approved' ? '✓ Approved' + (r.by ? ' by ' + r.by : '') : r.status === 'denied' ? 'Denied · waiting on the CF' : r.before ? 'Changed · waiting for approval' : 'Waiting for approval';
+  return `<div><a href="#" class="rv ${r.status}" data-goap="${esc(e.id)}">${esc(label)}</a></div>`;
+}
+function renderApprovals(){
+  const body = $('#tabBody');
+  S.apFilter = S.apFilter || 'pending';
+  const evs = S.events.filter(e => reviewOf(e)).sort(byDate);
+  const count = k => evs.filter(e => reviewOf(e).status === k).length;
+  const shown = evs.filter(e => reviewOf(e).status === S.apFilter);
+  const me = LS.get('ep_reviewer', '');
+  const old = !S.demo && (S.backend || 0) < 11;
+  body.innerHTML = `${old ? `<div class="banner" style="margin:0 0 12px"><b>The Apps Script is running older code,</b> so approvals can't be saved yet. Paste in the newest Code.gs and deploy a new version.</div>` : ''}
+    <div class="toolbar">
+      ${[['pending','Waiting'], ['approved','Approved'], ['denied','Denied']].map(([k,l]) => `<button class="chip ${S.apFilter===k?'on':''}" data-af="${k}">${l} <span class="n">${count(k)}</span></button>`).join('')}
+      <label style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px">Approving as <input type="text" id="apMe" value="${esc(me)}" placeholder="e.g. Noah (ARD)" style="width:170px"></label>
+    </div>
+    ${shown.map(apCard).join('') || `<div class="card empty">${S.apFilter === 'pending' ? 'Nothing waiting. Program forms show up here as CFs send them.' : S.apFilter === 'approved' ? 'No approved program forms yet.' : 'No denied program forms.'}</div>`}
+    <p class="notice">CFs get an email when you approve or deny their form (if their email is saved in Settings → CFs). A denied form comes back to Waiting when the CF fixes it and sends it again, and an approved one does too if the CF changes it.</p>`;
+  body.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { S.apFilter = b.dataset.af; renderApprovals(); });
+  $('#apMe').onchange = () => LS.set('ep_reviewer', $('#apMe').value.trim());
+  body.querySelectorAll('.apcard').forEach(card => {
+    const e = S.events.find(x => x.id === card.dataset.id);
+    const act = (sel, fn) => { const b = card.querySelector(sel); if(b) b.onclick = fn; };
+    act('[data-ap=view]', () => openPoster(e));
+    act('[data-ap=approve]', ev => decide(e, 'approved', '', ev.currentTarget));
+    act('[data-ap=deny]', () => { card.querySelector('.denyslot').innerHTML = `<div class="denybox"><label for="why-${esc(e.id)}" style="font-weight:600;font-size:14px">Why are you denying it? ${esc(e.cfs.join(', ') || 'The CF')} will see this and can fix the form and send it again.</label>
+        <textarea id="why-${esc(e.id)}" rows="3" placeholder="e.g. It's over budget: drop the griddle rental, we have two in the work room."></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-ap="denysend" style="background:#8f1d12;border-color:#8f1d12">Deny${e.cfs.some(cfEmail) ? ' and email ' + esc(e.cfs.filter(cfEmail).join(', ')) : ''}</button><button class="btn" data-ap="cancel">Cancel</button></div></div>`;
+      card.querySelector('textarea').focus();
+      act('[data-ap=cancel]', () => { card.querySelector('.denyslot').innerHTML = ''; });
+      act('[data-ap=denysend]', ev => { const note = card.querySelector('textarea').value.trim(); if(!note){ toast('Say why, so the CF knows what to fix.', true); return; } decide(e, 'denied', note, ev.currentTarget); });
+    });
+    act('[data-ap=undo]', ev => decide(e, '', '', ev.currentTarget));
+  });
+}
+async function decide(e, status, note, btn){
+  const by = ($('#apMe') && $('#apMe').value.trim()) || LS.get('ep_reviewer', '');
+  if(status && !by){ toast('Type your name in "Approving as" first.', true); $('#apMe').focus(); return; }
+  LS.set('ep_reviewer', by);
+  const f = S.forms[e.id] || {};
+  await guarded(btn, async () => {
+    const r = await api('review', { eventId:e.id, status, note, by, sig:(f.review||{}).sig || '' });
+    f.review = r.review;
+    toast(status === 'approved' ? `Approved${r.emailed ? ' and emailed ' + e.cfs.join(', ') : ''}` : status === 'denied' ? `Denied${r.emailed ? ' and emailed ' + e.cfs.join(', ') : ''}` : 'Moved back to Waiting');
+    render();
+  });
+}
+function apCard(e){
+  const r = reviewOf(e), resp = newestResp(S.forms[e.id]) || {}, fl = resp.fields || {}, t = typeInfo(e);
+  const items = shopItems(e);
+  const cost = it => it.cf && it.cf.price ? it.cf.price * it.qty : (it.est || 0);
+  const sum = items.reduce((a, it) => a + cost(it), 0), budget = eventBudget(e);
+  const list = items.length ? `<div class="aplist">${items.map(it => `<div><span>${it.cf && /^https:\/\//.test(it.cf.img||'') ? `<img src="${esc(it.cf.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${esc(it.name)}${it.qty > 1 ? ' ×' + it.qty : ''}${it.cf ? ` · <a href="${esc(it.cf.url)}" target="_blank" rel="noopener">${esc(storeName(it.cf.store))}</a>${it.cf.size ? ' · ' + esc(it.cf.size) : ''}` : ''}</span><span>${cost(it) ? money(cost(it)) : ''}</span></div>`).join('')}
+      ${sum ? `<div style="font-weight:600"><span>Total</span><span style="color:${budget && sum > budget ? '#8f1d12' : '#1d5a32'}">${money(sum)}${budget ? ' of ' + money(budget) + (sum > budget ? ' · over' : ' ✓') : ''}</span></div>` : ''}</div>`
+    : (fl.shopping && fl.shopping.length ? `<div class="v">${esc([].concat(fl.shopping).join('\n'))}</div>` : '<div class="v muted">No shopping list.</div>');
+  const field = (k, label) => fl[k] && (!Array.isArray(fl[k]) || fl[k].length) ? `<div class="k">${label}</div><div class="v">${esc([].concat(fl[k]).join(', '))}</div>` : '';
+  const pill = r.status === 'approved' ? 'Approved' : r.status === 'denied' ? 'Denied' : r.before ? `Changed since it was ${r.before.status}` : 'Waiting for review';
+  const decided = r.status !== 'pending' ? `<div class="decided ${r.status}"><b>${r.status === 'approved' ? 'Approved' : 'Denied'} by ${esc(r.by || 'staff')}${r.at ? ' on ' + esc(shortDay(r.at)) : ''}.</b>${r.note ? ` “${esc(r.note)}”` : ''}${r.status === 'denied' ? ' Waiting for the CF to fix it and send it again.' : ''}</div>`
+    : r.before ? `<div class="sub">It was ${esc(r.before.status)} by ${esc(r.before.by || 'staff')}${r.before.at ? ' on ' + esc(shortDay(r.before.at)) : ''}${r.before.note ? `: “${esc(r.before.note)}”` : ''}. The CF has sent a new version since.</div>` : '';
+  const acts = r.status === 'pending'
+    ? `<button class="btn ok" data-ap="approve">✓ Approve</button><button class="btn no" data-ap="deny">Deny…</button><span class="sub">${e.cfs.some(cfEmail) ? esc(e.cfs.filter(cfEmail).join(', ')) + ' gets an email either way.' : 'No CF email saved for this event, so nobody is emailed.'}</span>`
+    : `<button class="btn" data-ap="undo">Move back to Waiting</button>${r.status === 'approved' ? '<button class="btn no" data-ap="deny">Deny…</button>' : '<button class="btn ok" data-ap="approve">✓ Approve anyway</button>'}`;
+  return `<div class="card section apcard" data-id="${esc(e.id)}">
+    <div class="aphead"><div class="t"><span class="etype ${typeClass(e)}">${esc(t.short)}</span> <h3 style="display:inline">${esc(eventName(e))}</h3>
+        <div class="sub" style="margin-top:4px">${[kindLine(e), fmtDate(e.date), fl.time || e.time, fl.location].filter(Boolean).map(esc).join(' · ')}</div>
+        <div class="sub">From <b>${esc(String(resp.by || '').replace(' (CF site)', ''))}</b>${e.cfs.length > 1 ? ' · ' + esc(e.cfs.join(', ')) : ''}${resp.at ? ' · sent ' + esc(resp.at) : ''}${resp.site ? ' on the CF site' : ''}</div></div>
+      <span class="rv ${r.status}">${esc(pill)}</span></div>
+    ${decided}
+    <div class="apgrid"><div>${field('description', 'Description')}${field('goals', 'Learning outcomes / goals')}${field('collaborators', 'Collaborators')}
+        <div class="k">Poster</div>${posterDone(e) ? `<div class="v"><button class="btn small" data-ap="view">View poster</button> <span class="sub">${esc(e.posterName || '')}</span></div>` : '<div class="v muted">No poster yet.</div>'}</div>
+      <div><div class="k">Shopping list</div>${list}</div></div>
+    <div class="apacts">${acts}</div><div class="denyslot"></div></div>`;
 }
 
 /* ---------------- Shopping tab ---------------- */
@@ -1130,7 +1239,7 @@ function parseItem(raw){
 }
 // One event's shopping list: the form's shopping list answer plus any other answer that's a supplies list.
 function shopItems(e){
-  const r = ((FORMS[e.id]||{}).responses||[])[0]; if(!r) return [];
+  const r = newestResp(FORMS[e.id]); if(!r) return [];
   // From the CF site: the list as the CF typed it, with any product they picked from a lookup or a pasted link.
   if(Array.isArray(r.items)){
     const seen = new Set(), out = [];
@@ -1862,6 +1971,7 @@ function evCard(e){
       <div class="rowbtns">${pd ? `<button class="btn small" data-act="view">View</button><button class="btn small" data-act="upload">Replace</button><button class="btn small ghost danger" data-act="rmposter">Remove</button>` : `<button class="btn small" data-act="upload">Upload poster</button>`}</div></div>
     <div class="info"><div class="lbl">Program form</div>
       <div class="status ${fd?'yes':'no'}"><span class="tick ${fd?'yes':'no'}">✓</span>${fd ? (e.formManual==='yes' && !(f.responses||[]).length ? 'Marked received' : 'Submitted') : 'Not yet'}</div>
+      ${reviewPill(e)}
       ${details ? `<details class="supplies"><summary>Program details${f.sample ? ' (sample)' : ''}</summary><div class="supbox">${details}</div></details>` : ''}
       ${isAdmin() && !(f.responses||[]).length ? `<div class="rowbtns"><button class="btn small ghost" data-act="manual">${e.formManual==='yes' ? 'Undo mark received' : 'Mark received'}</button></div>` : ''}</div>
     <div class="acts">${isAdmin() ? `<button class="btn small" data-act="edit">Edit</button>${!(pd&&fd) ? `<button class="btn small" data-act="remind">✉ Remind</button>` : ''}` : ''}

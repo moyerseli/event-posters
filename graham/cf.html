@@ -224,6 +224,13 @@ function sideCard(e, on, pills){
 const pill = (cls, t) => `<span class="pill ${cls}">${esc(t)}</span>`;
 
 /* ---------- program form ---------- */
+// Where a sent program form stands with the ARD/RD: waiting, approved, or denied (needs changes).
+function reviewOf(e){ return e && e.program.sent ? (e.program.review || { status:'pending' }) : null; }
+function reviewTag(e){
+  const r = reviewOf(e);
+  return r.status === 'approved' ? pill('ok', '✓ Approved') : r.status === 'denied' ? '<span class="pill" style="background:#f0d6d2;color:#8f1d12">Denied · needs changes</span>' : pill('due', 'Waiting for approval');
+}
+const dayOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); };
 function renderProgram(){
   const list = programList(), t = today();
   const wingMine = list.filter(e => e.type === 'wing');
@@ -232,7 +239,7 @@ function renderProgram(){
     S.sel = next ? next.id : (wingMine.length ? '' : 'new-wing');
   }
   const side = list.map(e => sideCard(e, e.id === S.sel, [
-    e.program.sent ? pill('ok', e.id === S.sel ? 'Sent · editing' : 'Program form sent') : e.id === S.sel ? pill('now', 'Filling out now') : pill('due', 'Program form due'),
+    e.program.sent ? reviewTag(e) : e.id === S.sel ? pill('now', 'Filling out now') : pill('due', 'Program form due'),
     e.poster ? pill('ok', 'Poster in') : ''
   ].filter(Boolean))).join('') + (wingMine.length ? '' : `<button class="evcard ${S.sel === 'new-wing' ? 'on' : ''}" data-sel="new-wing"><b>Wing social</b><div class="sub">You pick the date</div>
     <div class="pills">${S.sel === 'new-wing' ? pill('now', 'Filling out now') : pill('', 'Not started')}</div></button>`);
@@ -280,7 +287,11 @@ function programForm(list){
       <span class="t"${x.id === S.sel ? ' style="font-weight:600"' : ''}>${esc(evName(x))} · ${esc(fmtDate(x.date))}</span><span class="r">${x.program.sent ? 'Sent · you can edit it' : money(x.budget).replace('.00', '') + ' budget'}</span></label>`).join('')
     + (list.some(x => x.type === 'wing') ? '' : `<label class="opt ${isNewWing ? 'on' : ''}"><input type="radio" name="ev" value="new-wing" ${isNewWing ? 'checked' : ''}>
       <span class="t"${isNewWing ? ' style="font-weight:600"' : ''}>Wing social · you pick the date</span><span class="r">${money(S.data.wingBudget || 50).replace('.00', '')} per CF</span></label>`);
-  const sentBy = e && e.program.sent ? `<div class="msg ok">Already sent${e.program.by ? ' by ' + esc(e.program.by.replace(' (CF site)', '')) : ''}${e.program.at ? ' · ' + esc(e.program.at) : ''}. Sending it again replaces it.</div>` : '';
+  const rv = reviewOf(e);
+  const sentBy = rv && rv.status === 'denied' ? `<div class="msg" style="background:#f0d6d2;color:#5e130b"><b style="display:block;font-size:16px;margin-bottom:4px">Denied by ${esc(rv.by || 'your ARD')}${rv.at ? ' on ' + esc(dayOf(rv.at)) : ''}</b>${rv.note ? `“${esc(rv.note)}”` : ''}<div style="font-size:13px;margin-top:6px">Fix your form below and send it again. It goes back to ${esc(rv.by || 'your ARD')} for another look.</div></div>`
+    : rv && rv.status === 'approved' ? `<div class="msg ok"><b>✓ Approved by ${esc(rv.by || 'your ARD')}${rv.at ? ' on ' + esc(dayOf(rv.at)) : ''}.</b>${rv.note ? ` “${esc(rv.note)}”` : ''} If you change anything and send it again, it goes back for approval.</div>`
+    : e && e.program.sent ? `<div class="msg ok" style="background:#f1e2c6;color:#7a4a06">Sent${e.program.by ? ' by ' + esc(e.program.by.replace(' (CF site)', '')) : ''}${e.program.at ? ' · ' + esc(e.program.at) : ''}. Waiting for your ARD to approve it. Sending it again replaces it.</div>`
+    : '';
   box.innerHTML = `
     <div><h2>Program form</h2><p class="lead">Send this at least a week before your event. Your ARD sees it on the staff site as soon as you submit.</p></div>
     ${sentBy}
@@ -308,8 +319,8 @@ function programForm(list){
         <span id="dropSub" class="sub">PDF, PNG or JPG, up to 10 MB. It goes straight into the print pile.</span>
         <input type="file" id="poster" accept="application/pdf,image/png,image/jpeg"></label>
       ${e && e.poster ? '<div class="sub" style="margin-top:8px">A poster is already in for this event. Choosing a new one replaces it.</div>' : ''}</div>
-    <div class="send"><button class="btn primary" id="send">${e && e.program.sent ? 'Send changes' : 'Submit program form'}</button>
-      <span class="sub">You can come back and edit it until the event.</span></div>`;
+    <div class="send"><button class="btn primary" id="send">${sendLabel(e)}</button>
+      <span class="sub">Your ARD or RD approves it, or sends it back with what to change. You can edit it until the event.</span></div>`;
   $$('input[name=ev]').forEach(r => r.onchange = () => { saveDraft(); S.sel = r.value; S.posterFile = null; renderProgram(); });
   // Shopping list rows (one <tbody> per item, with its lookup panel under it)
   const table = $('#shopTable');
@@ -383,6 +394,7 @@ function prodLine(p){
   return `<div class="prod">${thumb(p, 40)}<span>${countTag(p)}<b>${esc(p.title)}</b>${p.price ? ` · ${money(p.price)} each` : ''}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">View ↗</a>` : ''}
     · <button class="linkish" data-unpick>Remove product</button></span></div>`;
 }
+function sendLabel(e){ const r = reviewOf(e); return !r ? 'Submit program form' : r.status === 'denied' ? 'Send it again for approval' : 'Send changes'; }
 function shopRow(it){
   const p = it.product && it.product.title ? it.product : null;
   const where = it.where && !STORES.includes(it.where) ? [it.where, ...STORES] : STORES;
@@ -478,10 +490,10 @@ async function sendProgram(e, isWing){
     const poster = S.posterFile ? { name:S.posterFile.name, mime:S.posterFile.type, data:await readAsBase64(S.posterFile) } : null;
     const r = await api('cfProgram', { by:S.me, form, poster });
     clearDraft(); S.posterFile = null;
-    toast('Program form sent. Thanks!');
+    toast('Program form sent. Your ARD will approve it or send it back.');
     await load();
     if(r.eventId){ S.sel = r.eventId; renderProgram(); }
-  }catch(err){ toast(err.message, true); btn.disabled = false; btn.textContent = e && e.program.sent ? 'Send changes' : 'Submit program form'; }
+  }catch(err){ toast(err.message, true); btn.disabled = false; btn.textContent = sendLabel(e); }
   finally{ S.busy = false; }
 }
 
@@ -601,7 +613,7 @@ function demoApi(action, p){
       e = { id:'d-wing-' + Date.now(), type:'wing', kind:KINDS.wing, title:'', date:f.wingDate, time:f.time, quarterId:'demo-q', cfs:team, budget:50 * team.length, poster:false, checkins:0, program:{}, post:[], postMine:[] }; d.events.push(e); }
     if(f.kind === 'wing'){ e.date = f.wingDate; e.cfs = [p.by, ...f.collaborators]; e.budget = 50 * e.cfs.length; e.time = f.time; }
     e.title = f.title;
-    e.program = { sent:true, by:p.by + ' (CF site)', at:'just now', fields:{ title:f.title, time:f.time, location:f.location, description:f.description, goals:f.goals, collaborators:f.collaborators }, shopping:f.shopping };
+    e.program = { review:{ status:'pending' }, sent:true, by:p.by + ' (CF site)', at:'just now', fields:{ title:f.title, time:f.time, location:f.location, description:f.description, goals:f.goals, collaborators:f.collaborators }, shopping:f.shopping };
     if(p.poster) e.poster = true;
     LS.set('cf_demo', d); return wait({ eventId:e.id });
   }
