@@ -1142,7 +1142,7 @@ function reviewOf(e){ const f = S.forms[e.id]; if(!f || !(f.responses||[]).lengt
 const shortDay = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month:'short', day:'numeric' }); };
 function reviewPill(e){
   const r = reviewOf(e); if(!r || !isAdmin()) return '';
-  const label = r.status === 'approved' ? '✓ Approved' + (r.by ? ' by ' + r.by : '') : r.status === 'denied' ? 'Denied · waiting on the CF' : r.before ? 'Changed · waiting for approval' : 'Waiting for approval';
+  const label = r.status === 'approved' ? '✓ Approved' : r.status === 'denied' ? 'Denied · waiting on the CF' : r.before ? 'Changed · waiting for approval' : 'Waiting for approval';
   return `<div><a href="#" class="rv ${r.status}" data-goap="${esc(e.id)}">${esc(label)}</a></div>`;
 }
 function renderApprovals(){
@@ -1151,17 +1151,14 @@ function renderApprovals(){
   const evs = S.events.filter(e => reviewOf(e)).sort(byDate);
   const count = k => evs.filter(e => reviewOf(e).status === k).length;
   const shown = evs.filter(e => reviewOf(e).status === S.apFilter);
-  const me = LS.get('ep_reviewer', '');
   const old = !S.demo && (S.backend || 0) < 11;
   body.innerHTML = `${old ? `<div class="banner" style="margin:0 0 12px"><b>The Apps Script is running older code,</b> so approvals can't be saved yet. Paste in the newest Code.gs and deploy a new version.</div>` : ''}
     <div class="toolbar">
       ${[['pending','Waiting'], ['approved','Approved'], ['denied','Denied']].map(([k,l]) => `<button class="chip ${S.apFilter===k?'on':''}" data-af="${k}">${l} <span class="n">${count(k)}</span></button>`).join('')}
-      <label style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px">Approving as <input type="text" id="apMe" value="${esc(me)}" placeholder="e.g. Noah (ARD)" style="width:170px"></label>
     </div>
     ${shown.map(apCard).join('') || `<div class="card empty">${S.apFilter === 'pending' ? 'Nothing waiting. Program forms show up here as CFs send them.' : S.apFilter === 'approved' ? 'No approved program forms yet.' : 'No denied program forms.'}</div>`}
     <p class="notice">CFs get an email when you approve or deny their form (if their email is saved in Settings → CFs). A denied form comes back to Waiting when the CF fixes it and sends it again, and an approved one does too if the CF changes it.</p>`;
   body.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { S.apFilter = b.dataset.af; renderApprovals(); });
-  $('#apMe').onchange = () => LS.set('ep_reviewer', $('#apMe').value.trim());
   body.querySelectorAll('.apcard').forEach(card => {
     const e = S.events.find(x => x.id === card.dataset.id);
     const act = (sel, fn) => { const b = card.querySelector(sel); if(b) b.onclick = fn; };
@@ -1178,12 +1175,9 @@ function renderApprovals(){
   });
 }
 async function decide(e, status, note, btn){
-  const by = ($('#apMe') && $('#apMe').value.trim()) || LS.get('ep_reviewer', '');
-  if(status && !by){ toast('Type your name in "Approving as" first.', true); $('#apMe').focus(); return; }
-  LS.set('ep_reviewer', by);
   const f = S.forms[e.id] || {};
   await guarded(btn, async () => {
-    const r = await api('review', { eventId:e.id, status, note, by, sig:(f.review||{}).sig || '' });
+    const r = await api('review', { eventId:e.id, status, note, sig:(f.review||{}).sig || '' });
     f.review = r.review;
     toast(status === 'approved' ? `Approved${r.emailed ? ' and emailed ' + e.cfs.join(', ') : ''}` : status === 'denied' ? `Denied${r.emailed ? ' and emailed ' + e.cfs.join(', ') : ''}` : 'Moved back to Waiting');
     render();
@@ -1199,8 +1193,8 @@ function apCard(e){
     : (fl.shopping && fl.shopping.length ? `<div class="v">${esc([].concat(fl.shopping).join('\n'))}</div>` : '<div class="v muted">No shopping list.</div>');
   const field = (k, label) => fl[k] && (!Array.isArray(fl[k]) || fl[k].length) ? `<div class="k">${label}</div><div class="v">${esc([].concat(fl[k]).join(', '))}</div>` : '';
   const pill = r.status === 'approved' ? 'Approved' : r.status === 'denied' ? 'Denied' : r.before ? `Changed since it was ${r.before.status}` : 'Waiting for review';
-  const decided = r.status !== 'pending' ? `<div class="decided ${r.status}"><b>${r.status === 'approved' ? 'Approved' : 'Denied'} by ${esc(r.by || 'staff')}${r.at ? ' on ' + esc(shortDay(r.at)) : ''}.</b>${r.note ? ` “${esc(r.note)}”` : ''}${r.status === 'denied' ? ' Waiting for the CF to fix it and send it again.' : ''}</div>`
-    : r.before ? `<div class="sub">It was ${esc(r.before.status)} by ${esc(r.before.by || 'staff')}${r.before.at ? ' on ' + esc(shortDay(r.before.at)) : ''}${r.before.note ? `: “${esc(r.before.note)}”` : ''}. The CF has sent a new version since.</div>` : '';
+  const decided = r.status !== 'pending' ? `<div class="decided ${r.status}"><b>${r.status === 'approved' ? 'Approved' : 'Denied'}${r.at ? ' on ' + esc(shortDay(r.at)) : ''}.</b>${r.note ? ` “${esc(r.note)}”` : ''}${r.status === 'denied' ? ' Waiting for the CF to fix it and send it again.' : ''}</div>`
+    : r.before ? `<div class="sub">It was ${esc(r.before.status)}${r.before.at ? ' on ' + esc(shortDay(r.before.at)) : ''}${r.before.note ? `: “${esc(r.before.note)}”` : ''}. The CF has sent a new version since.</div>` : '';
   const acts = r.status === 'pending'
     ? `<button class="btn ok" data-ap="approve">✓ Approve</button><button class="btn no" data-ap="deny">Deny…</button><span class="sub">${e.cfs.some(cfEmail) ? esc(e.cfs.filter(cfEmail).join(', ')) + ' gets an email either way.' : 'No CF email saved for this event, so nobody is emailed.'}</span>`
     : `<button class="btn" data-ap="undo">Move back to Waiting</button>${r.status === 'approved' ? '<button class="btn no" data-ap="deny">Deny…</button>' : '<button class="btn ok" data-ap="approve">✓ Approve anyway</button>'}`;

@@ -288,8 +288,8 @@ function programForm(list){
     + (list.some(x => x.type === 'wing') ? '' : `<label class="opt ${isNewWing ? 'on' : ''}"><input type="radio" name="ev" value="new-wing" ${isNewWing ? 'checked' : ''}>
       <span class="t"${isNewWing ? ' style="font-weight:600"' : ''}>Wing social · you pick the date</span><span class="r">${money(S.data.wingBudget || 50).replace('.00', '')} per CF</span></label>`);
   const rv = reviewOf(e);
-  const sentBy = rv && rv.status === 'denied' ? `<div class="msg" style="background:#f0d6d2;color:#5e130b"><b style="display:block;font-size:16px;margin-bottom:4px">Denied by ${esc(rv.by || 'your ARD')}${rv.at ? ' on ' + esc(dayOf(rv.at)) : ''}</b>${rv.note ? `“${esc(rv.note)}”` : ''}<div style="font-size:13px;margin-top:6px">Fix your form below and send it again. It goes back to ${esc(rv.by || 'your ARD')} for another look.</div></div>`
-    : rv && rv.status === 'approved' ? `<div class="msg ok"><b>✓ Approved by ${esc(rv.by || 'your ARD')}${rv.at ? ' on ' + esc(dayOf(rv.at)) : ''}.</b>${rv.note ? ` “${esc(rv.note)}”` : ''} If you change anything and send it again, it goes back for approval.</div>`
+  const sentBy = rv && rv.status === 'denied' ? `<div class="msg" style="background:#f0d6d2;color:#5e130b"><b style="display:block;font-size:16px;margin-bottom:4px">Denied${rv.at ? ' on ' + esc(dayOf(rv.at)) : ''}</b>${rv.note ? `“${esc(rv.note)}”` : ''}<div style="font-size:13px;margin-top:6px">Fix your form below and send it again. It goes back for another look.</div></div>`
+    : rv && rv.status === 'approved' ? `<div class="msg ok"><b>✓ Approved${rv.at ? ' on ' + esc(dayOf(rv.at)) : ''}.</b>${rv.note ? ` “${esc(rv.note)}”` : ''} If you change anything and send it again, it goes back for approval.</div>`
     : e && e.program.sent ? `<div class="msg ok" style="background:#f1e2c6;color:#7a4a06">Sent${e.program.by ? ' by ' + esc(e.program.by.replace(' (CF site)', '')) : ''}${e.program.at ? ' · ' + esc(e.program.at) : ''}. Waiting for your ARD to approve it. Sending it again replaces it.</div>`
     : '';
   box.innerHTML = `
