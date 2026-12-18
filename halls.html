@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>All halls · Event Posters</title>
+<title>All halls · Program Manager</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237a1f2b'/%3E%3Crect x='12' y='30' width='10' height='22' rx='2' fill='white'/%3E%3Crect x='27' y='18' width='10' height='34' rx='2' fill='white'/%3E%3Crect x='42' y='24' width='10' height='28' rx='2' fill='white'/%3E%3C/svg%3E">
 <style>
   :root{ --bg:#dde0e4; --card:#eaecef; --ink:#1f2328; --muted:#59606a; --line:#c9ced5; --brand:#7a1f2b; --ok:#1a7f4b; --ok-bg:#d3e9dc;
@@ -415,7 +415,7 @@ function renderHalls(){
     </table></div><button class="btn small" id="reload" style="margin-top:10px">↻ Reload every hall</button></div>
     ${DEMO ? '<div class="msg info">This is demo data. Open the page without <code>?demo</code> to see the real halls.</div>' : `
     <div class="card section"><h2>Connect or add a hall</h2>
-      <p class="sub" style="margin-top:0">Each hall needs its own copy of the Event Posters site first (its own Google Sheet, Apps Script and staff page). Paste that hall's Apps Script web app link here (the same one in its admin.html, ending in /exec).</p>
+      <p class="sub" style="margin-top:0">Each hall needs its own copy of the Program Manager site first (its own Google Sheet, Apps Script and staff page). Paste that hall's Apps Script web app link here (the same one in its admin.html, ending in /exec).</p>
       <div class="row3"><div class="field"><label>Hall name</label><input id="hName" placeholder="Swig Hall" list="hallNames"><datalist id="hallNames">${S.halls.filter(H => H.status === 'notset').map(H => `<option value="${esc(H.cfg.name)}">`).join('')}</datalist></div>
         <div class="field"><label>Apps Script link</label><input id="hApi" placeholder="https://script.google.com/macros/s/…/exec"></div>
         <div class="field"><label>Staff page link (optional)</label><input id="hSite" placeholder="https://…/admin.html"></div></div>
