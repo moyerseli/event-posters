@@ -1992,7 +1992,8 @@ function openEvent(e){
       <div class="field"><label>CFs assigned</label><div class="checks" id="evCfs">${roster.map(n => `<label><input type="checkbox" value="${esc(n)}" ${e.cfs.includes(n)?'checked':''}>${esc(n)}</label>`).join('') || '<span class="muted">Add CFs in Settings → CFs first.</span>'}</div></div>
       <div class="field"><label>Notes</label><input type="text" id="evNotes" value="${esc(e.notes||'')}"></div>
       ${!isNew && !e.custom ? '<p class="muted" style="font-size:13px">Changing the date or time here keeps it, even if the quarter is edited later.</p>' : ''}`,
-    danger: isNew ? null : 'Delete event', onDanger: async () => { await api('deleteEvent', { id:e.id }); S.events = S.events.filter(x=>x.id!==e.id); renderSchedule(); toast('Event deleted'); },
+    danger: isNew ? null : 'Delete event', onDanger: async () => { await api('deleteEvent', { id:e.id }); S.events = S.events.filter(x=>x.id!==e.id); renderSchedule();
+      toast(e.type === 'wing' ? 'Wing social deleted. Its CFs can send a new program form for another one.' : 'Event deleted'); },
     onOk: async bg => {
       const type = $('#evType', bg).value, date = $('#evDate', bg).value;
       if(!isDate(date)) { toast('Pick a date', true); return false; }
