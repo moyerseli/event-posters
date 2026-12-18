@@ -289,6 +289,7 @@
   .nowbar .dot{box-shadow:0 0 0 4px #e8cdd1}
   .store.walmart{background:#d6e3f2;color:#0b5cad} .store.amazon{background:var(--warn-bg);color:var(--warn)}
   .store.target{background:#f0d6d2;color:#7f1a10} .store{background:#e2e5e9;color:#3a4048}
+  .delpost{color:#8f1d12}
   .nbadge{display:inline-block;min-width:20px;text-align:center;background:var(--accent,#7a1f2b);color:#fff;border-radius:99px;padding:0 7px;font-size:12px;line-height:20px;margin-left:6px}
   .rv{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin:4px 0 2px;text-decoration:none}
   .rv.pending{background:#f1e2c6;color:#7a4a06} .rv.approved{background:#d3e6d8;color:#1d5a32} .rv.denied{background:#f0d6d2;color:#8f1d12}
@@ -735,6 +736,7 @@ async function demoApi(action, p){
       demoSave(s); return ok({ review: s.approvals[p.eventId] || { status:'pending' }, emailed:0 }); }
     case 'saveReview': { s.reviews = s.reviews || {}; const r = { ...(s.reviews[p.id] || {}) }; if('rating' in p) r.rating = p.rating || ''; if('note' in p) r.note = p.note || '';
       if(r.rating || r.note) s.reviews[p.id] = r; else delete s.reviews[p.id]; demoSave(s); return ok(); }
+    case 'deletePost': { s.postLinks = s.postLinks || {}; s.postLinks[p.key] = '-'; demoSave(s); return ok({ hidden:true }); }
     case 'linkPost': { s.postLinks = s.postLinks || {}; if(p.eventId) s.postLinks[p.key] = p.eventId; else delete s.postLinks[p.key]; demoSave(s); return ok(); }
     case 'findPrices': throw new Error('Price lookups need the real site (Apps Script + a SerpApi key). Demo mode only has sample prices.');
     case 'priceQuota': return ok({ quota:null });
@@ -1605,6 +1607,7 @@ function renderResults(){
   body.querySelectorAll('[data-note]').forEach(i => i.onchange = () => saveReview(i.dataset.note, { note: i.value.trim() }));
   body.querySelectorAll('[data-link]').forEach(sel => sel.onchange = () => sel.value && linkPost(sel.dataset.link, sel.value));
   body.querySelectorAll('[data-unlink]').forEach(a => a.onclick = ev => { ev.preventDefault(); linkPost(a.dataset.unlink, ''); });
+  body.querySelectorAll('[data-delpost]').forEach(a => a.onclick = ev => { ev.preventDefault(); deletePost(a.dataset.delpost, a.dataset.who); });
 }
 function oldScriptNote(){ return '<div class="msg bad" style="margin:0 0 12px">The Apps Script is running older code, so post-program responses don\'t show yet. Paste in the newest Code.gs, Save, then Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.</div>'; }
 function resultRow({ e, r, rt }){
@@ -1613,7 +1616,7 @@ function resultRow({ e, r, rt }){
   const why = rt.staff ? 'your call' + (rt.note ? ' · ' + esc(rt.note) : '') : rt.auto.why.map(esc).join(' · ');
   const cfs = e.cfs.length ? e.cfs.join(', ') : [...new Set(r.rs.map(x => x.cf || x.name).filter(Boolean))].join(', ');
   const title = e.title || formFields(e).title || (r.rs.find(x => x.title) || {}).title || eventName(e);
-  const resp = r.rs.map(x => `<div class="said-one"><div class="sub"><b>${esc(x.cf || x.name || 'Someone')}</b>${x.at ? ' · sent ' + esc(x.at) : ''}${x.manual ? ` · matched by hand · <a href="#" data-unlink="${esc(x.key)}">undo</a>` : ''}</div>
+  const resp = r.rs.map(x => `<div class="said-one"><div class="sub"><b>${esc(x.cf || x.name || 'Someone')}</b>${x.at ? ' · sent ' + esc(x.at) : ''}${x.manual ? ` · matched by hand · <a href="#" data-unlink="${esc(x.key)}">undo</a>` : ''}${isAdmin() && x.key ? ` · <a href="#" class="delpost" data-delpost="${esc(x.key)}" data-who="${esc(x.cf || x.name || 'this CF')}">Delete</a>` : ''}</div>
       <div class="qa-grid">${['attended', 'stayed', 'spent'].filter(k => x.answers[k]).map(k => `<div><span>${POST_LABELS[k]}</span>${esc(x.answers[k])}</div>`).join('')}</div>
       ${POST_SECTIONS.map(([sec, ks]) => { const items = ks.filter(k => x.answers[k]); return items.length ? `<h4>${sec}</h4>${items.map(k => `<div class="qa"><span>${POST_LABELS[k] || POST_EXTRA[k]}</span>${esc(x.answers[k])}</div>`).join('')}` : ''; }).join('')}
       ${x.other.length ? `<h4>Other answers</h4>${x.other.map(([qn, a]) => `<div class="qa"><span>${esc(qn)}</span>${esc(a)}</div>`).join('')}` : ''}</div>`).join('');
@@ -1650,6 +1653,14 @@ function saveReview(id, change){
   all[id] = { ...before, ...change };
   renderResults();
   api('saveReview', { id, ...change }).catch(err => { all[id] = before; renderResults(); toast("Couldn't save that: " + err.message, true); });
+}
+// Delete a post-program form (one from the CF site is removed for good; a Google Form response is hidden).
+function deletePost(key, who){
+  const site = key.indexOf('post:site-') === 0;
+  openModal({ title:'Delete this post-program form?', body:`<p>${esc(who)}'s post-program form ${site ? 'will be deleted. They can fill it out again on the CF site.' : 'came from the Google Form, so it will be hidden here (it stays in the form\'s own responses sheet).'}</p>`,
+    danger:'Delete', onDanger: async () => {
+      if(!S.demo && (S.backend || 0) < 12){ toast('The Apps Script is running older code. Paste in the newest Code.gs and deploy a new version.', true); return; }
+      await api('deletePost', { key }); toast(site ? 'Post-program form deleted' : 'Hidden'); await load(); } });
 }
 async function linkPost(key, eventId){
   try{ await api('linkPost', { key, eventId }); toast(eventId === '-' ? 'Hidden' : eventId ? 'Moved to that event' : 'Back to automatic matching'); await load(); }
