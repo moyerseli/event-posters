@@ -151,7 +151,7 @@ const addDays = (s, n) => { const d = toD(s); d.setUTCDate(d.getUTCDate() + n); 
 const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
 const numOf = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) ? n : 0; };
 
-const S = { data:null, me: LS.get('ep_att_me', ''), tab: LS.get('cf_tab', 'program'), sel:'', all:false, drafts:{}, busy:false, posterFile:null };
+const S = { data:null, postAny: LS.get('cf_post_any', false), me: LS.get('ep_att_me', ''), tab: LS.get('cf_tab', 'program'), sel:'', all:false, drafts:{}, busy:false, posterFile:null };
 let toastTimer;
 function toast(msg, bad){ let t = $('.toast'); if(!t){ t = document.createElement('div'); document.body.appendChild(t); } t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), bad ? 7000 : 3000); }
 
@@ -194,7 +194,8 @@ function programList(){
   const t = today();
   return myEvents().filter(e => e.date >= t && (!S.data.quarter || e.quarterId === S.data.quarter.id || e.date <= S.data.quarter.end));
 }
-function postList(){ const t = today(); return myEvents().filter(e => e.date <= t); }
+// Normally only events that already happened. "Test run" (remembered on this device) opens it for upcoming ones too.
+function postList(){ const t = today(); return myEvents().filter(e => S.postAny || e.date <= t); }
 function wingBudgetFor(n){ return (S.data.wingBudget || 50) * Math.max(1, n); }
 
 /* ---------- page ---------- */
@@ -502,13 +503,15 @@ function renderPost(){
   const list = postList();
   const due = list.filter(e => !myPost(e)).reverse(), done = list.filter(e => myPost(e)).reverse();
   if(!S.sel || !list.find(e => e.id === S.sel)) S.sel = (due[0] || done[0] || {}).id || '';
-  const card = (e, isDone) => sideCard(e, e.id === S.sel, [isDone ? pill('ok', e.id === S.sel ? 'Sent · editing' : 'Sent') : e.id === S.sel ? pill('now', 'Filling out now') : pill('due', 'Due')]);
+  const card = (e, isDone) => sideCard(e, e.id === S.sel, [isDone ? pill('ok', e.id === S.sel ? 'Sent · editing' : 'Sent') : e.id === S.sel ? pill('now', 'Filling out now') : e.date > today() ? pill('', 'Coming up · test run') : pill('due', 'Due')]);
   $('#app').innerHTML = `<main>
     <aside><p class="sec">Events that need one</p>${due.map(e => card(e, false)).join('') || '<div class="sub">You\'re all caught up.</div>'}
       ${done.length ? `<p class="sec" style="margin-top:12px">Already sent</p>${done.map(e => card(e, true)).join('')}` : ''}
-      <button class="linkish" id="allToggle" style="align-self:flex-start;margin-top:4px">${S.all ? 'Show only mine' : 'Not seeing your event? Show every event'}</button></aside>
+      <button class="linkish" id="allToggle" style="align-self:flex-start;margin-top:4px">${S.all ? 'Show only mine' : 'Not seeing your event? Show every event'}</button>
+      <label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:6px;cursor:pointer"><input type="checkbox" id="postAny" ${S.postAny ? 'checked' : ''}> Test run: let me fill it out for upcoming events too</label></aside>
     <section class="panel" id="form"></section></main>`;
   $$('[data-sel]').forEach(b => b.onclick = () => { saveDraft(); S.sel = b.dataset.sel; renderPost(); });
+  $('#postAny').onchange = ev => { saveDraft(); S.postAny = ev.target.checked; LS.set('cf_post_any', S.postAny); S.sel = ''; renderPost(); };
   $('#allToggle').onclick = () => { saveDraft(); S.all = !S.all; S.sel = ''; renderPost(); };
   postForm(list);
 }
@@ -521,7 +524,7 @@ function postStart(e){
 }
 function postForm(list){
   const box = $('#form'), e = list.find(x => x.id === S.sel);
-  if(!e){ box.innerHTML = `<h2>Post-program form</h2><p class="lead">This opens after your event. Nothing to fill out yet.</p>`; return; }
+  if(!e){ box.innerHTML = `<h2>Post-program form</h2><p class="lead">This opens after your event. Nothing to fill out yet.${S.postAny ? '' : ' To try it out now, tick <b>Test run</b> on the left.'}</p>`; return; }
   const v = postStart(e), mine = myPost(e);
   const pillars = S.data.pillars || [];
   const pillarField = pillars.length
