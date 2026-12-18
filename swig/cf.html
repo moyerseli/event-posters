@@ -74,6 +74,15 @@
   .opt2 .pr{text-align:right;min-width:76px} .opt2 .pr b{display:block;font-size:15px}
   .cheap{flex:0 0 auto;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:#d3e6d8;color:#1d5a32}
   .shop input[readonly]{color:var(--ink);cursor:default}
+  .stbadge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:#e2dcef;color:#3f2a6b}
+  .stpick{margin-top:10px;border:1px solid var(--edge);border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(31,35,40,.12);overflow:hidden}
+  .stpick .hd{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid #dfe2e6}
+  .stpick .list{max-height:340px;overflow:auto}
+  .stpick .grp{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:10px 14px 4px;background:#f6f7f8}
+  .stpick button.si{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 14px;border:0;border-top:1px solid #eef0f2;background:#fff;cursor:pointer;font-size:14px}
+  .stpick button.si:hover,.stpick button.si:focus-visible{background:#eef3f8}
+  .stpick button.si[disabled]{opacity:.55;cursor:default}
+  .stpick .si .n{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
   .shop input[readonly]:hover{border-color:transparent;background:transparent}
   .xbtn{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer;padding:2px 6px;border-radius:6px}
   .xbtn:hover{background:#dfe2e6}
@@ -311,8 +320,9 @@ function programForm(list){
       <div class="shop"><table id="shopTable"><thead><tr><th style="padding-left:14px">Item</th><th style="width:70px">Qty</th><th style="width:120px">Where</th><th style="width:110px">Est. cost</th><th style="width:40px"><span style="position:absolute;left:-9999px">Remove</span></th></tr></thead>
         ${v.shopping.map(shopRow).join('')}</table></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px">
-        <button class="dash" id="addItem">+ Add item</button><span id="shopTotal" style="font-size:14px"></span></div>
-      <div class="sub" style="margin-top:6px">${S.data.lookups ? 'Type an item and press <b>Look it up</b> to compare Walmart, Amazon and Target, or <b>Paste a link</b> if you already found it. Either one fills in the product and price. ' : ''}Est. cost is for the whole line (all of that item).</div></div>
+        <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="dash" id="addItem">+ Add item</button>${S.data.storage ? '<button class="dash" id="addStore">+ From Finn Storage</button>' : ''}</span><span id="shopTotal" style="font-size:14px"></span></div>
+      <div id="storePick"></div>
+      <div class="sub" style="margin-top:6px">${S.data.lookups ? 'Type an item and press <b>Look it up</b> to compare Walmart, Amazon and Target, or <b>Paste a link</b> if you already found it. Either one fills in the product and price. ' : ''}Est. cost is for the whole line (all of that item).${S.data.storage ? ' Things from <b>Finn Storage</b> are free: they come out of storage when your form is approved.' : ''}</div></div>
     <div><p class="sec">4 · Collaborators</p><div id="collab" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
       ${isWing ? '<div class="sub" style="margin-top:8px">Pooling your wing social money with other CFs? Add them here: it becomes one group wing social.</div>' : ''}</div>
     <div><p class="sec">5 · Poster</p>
@@ -352,11 +362,12 @@ function programForm(list){
   table.onkeydown = ev => {
     if(ev.key !== 'Enter') return;
     const tb = ev.target.closest('tbody.item'); if(!tb) return;
-    if(ev.target.dataset.k === 'item' && S.data.lookups){ ev.preventDefault(); openLook(tb); }
+    if(ev.target.dataset.k === 'item' && S.data.lookups && !tb.dataset.storage){ ev.preventDefault(); openLook(tb); }
     if(ev.target.dataset.k === 'url'){ ev.preventDefault(); readLink(tb); }
   };
   table.onpaste = ev => { if(ev.target.dataset.k === 'url'){ const tb = ev.target.closest('tbody.item'); setTimeout(() => readLink(tb), 0); } };
   $('#addItem').onclick = () => { table.insertAdjacentHTML('beforeend', blank()); table.querySelector('tbody.item:last-of-type [data-k=item]').focus(); total(); };
+  if($('#addStore')) $('#addStore').onclick = () => openStorePick(table, total);
   // Collaborators
   let collab = v.collaborators.slice();
   const collabNow = () => collab;
@@ -397,7 +408,50 @@ function prodLine(p){
     · <button class="linkish" data-unpick>Remove product</button></span></div>`;
 }
 function sendLabel(e){ const r = reviewOf(e); return !r ? 'Submit program form' : r.status === 'denied' ? 'Send it again for approval' : 'Send changes'; }
+// "From Finn Storage": what's in the staff workroom and kitchen right now, to add to the shopping list for free.
+async function openStorePick(table, total){
+  const box = $('#storePick');
+  if(box.innerHTML){ box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="stpick"><div class="hd"><span class="spin"></span> <span class="sub">Getting what's in Finn Storage…</span></div></div>`;
+  let items;
+  try{ items = S.storage && Date.now() - S.storage.at < 60000 ? S.storage.items : (S.storage = { at:Date.now(), items:(await api('cfStorage')).items || [] }).items; }
+  catch(err){ box.innerHTML = `<div class="stpick"><div class="hd"><span style="flex:1;color:#8f1d12">${esc(err.message)}</span><button class="xbtn" data-sclose aria-label="Close">×</button></div></div>`; box.querySelector('[data-sclose]').onclick = () => { box.innerHTML = ''; }; return; }
+  box.innerHTML = `<div class="stpick"><div class="hd"><input class="in2" id="stq" placeholder="Search Finn Storage (plates, tape, markers…)" style="padding:8px 10px" aria-label="Search Finn Storage"><button class="xbtn" data-sclose aria-label="Close">×</button></div><div class="list" id="stlist"></div></div>`;
+  const draw = () => {
+    const q = $('#stq').value.trim().toLowerCase(), have = new Set($$('#shopTable tbody.item').map(tb => tb.dataset.storage ? JSON.parse(tb.dataset.storage).id : '').filter(Boolean));
+    const list = items.filter(it => !q || (it.name + ' ' + it.category + ' ' + it.spot).toLowerCase().includes(q));
+    let last = '', html = '';
+    list.forEach(it => {
+      const grp = it.area === it.spot || !it.spot ? it.area : it.area + ' · ' + it.spot;
+      if(grp !== last){ html += `<div class="grp">${esc(grp)}</div>`; last = grp; }
+      const out = it.left === 0, added = have.has(it.id);
+      html += `<button class="si" data-sid="${esc(it.id)}" ${out || added ? 'disabled' : ''}><span>${esc(it.name)}${it.category ? ` <span class="sub">· ${esc(it.category)}</span>` : ''}</span><span class="n">${added ? 'On your list' : out ? 'None left' : esc(it.left != null ? it.left + ' there' : it.qty || '')}</span></button>`;
+    });
+    $('#stlist').innerHTML = html || `<div class="sub" style="padding:14px">${items.length ? 'Nothing in storage matches that.' : 'Finn Storage is empty.'}</div>`;
+    $$('#stlist [data-sid]').forEach(b => b.onclick = () => {
+      const it = items.find(x => x.id === b.dataset.sid);
+      const blankRow = $$('#shopTable tbody.item').find(tb => !tb.dataset.storage && !tb.querySelector('[data-k=item]').value.trim() && !productOf(tb));
+      if(blankRow) blankRow.remove();
+      table.insertAdjacentHTML('beforeend', storageRow({ item:it.name, qty:1, storage:{ id:it.id, spot:it.spot, left:it.left, qty:it.qty } }));
+      const q2 = table.querySelector('tbody.item:last-of-type [data-k=qty]'); q2.focus(); q2.select();
+      total(); draw();
+    });
+  };
+  $('#stq').oninput = draw; box.querySelector('[data-sclose]').onclick = () => { box.innerHTML = ''; };
+  draw(); $('#stq').focus();
+}
+function storageRow(it){
+  const st = it.storage, left = st.left;
+  return `<tbody class="item" data-storage="${esc(JSON.stringify(st))}"><tr class="srow">
+    <td class="c-item" style="padding-left:8px"><div class="irow"><input data-k="item" value="${esc(it.item)}" readonly aria-label="Item"></div>
+      <div class="prod" style="margin-top:2px"><span><span class="stbadge">Finn Storage</span> ${esc(st.spot || '')}${left != null ? ` · <span data-left>${left} there now</span>` : st.qty ? ' · ' + esc(st.qty) + ' there now' : ''}</span></div></td>
+    <td data-l="Qty"><input data-k="qty" type="number" min="1" ${left != null ? `max="${left}"` : ''} value="${esc(it.qty || 1)}" aria-label="Quantity"></td>
+    <td data-l="Where"><select data-k="where" disabled aria-label="Where"><option>Finn Storage</option></select></td>
+    <td data-l="Est. cost"><input data-k="cost" value="Free" readonly aria-label="Cost" title="Comes out of storage when your form is approved"></td>
+    <td><button class="xbtn" data-rm aria-label="Remove item">×</button></td></tr></tbody>`;
+}
 function shopRow(it){
+  if(it.storage && it.storage.id) return storageRow(it);
   const p = it.product && it.product.title ? it.product : null;
   const where = it.where && !STORES.includes(it.where) ? [it.where, ...STORES] : STORES;
   const look = S.data && S.data.lookups;
@@ -476,8 +530,9 @@ function readProgram(){
   if(!$('#fTitle')) return null;
   return { title:$('#fTitle').value, time:$('#fTime') ? $('#fTime').value : '', location:$('#fLoc').value, description:$('#fDesc').value, goals:$('#fGoals').value,
     wingDate:$('#fDate') ? $('#fDate').value : '', collaborators:S._collab ? S._collab() : [],
-    shopping:$$('#shopTable tbody.item').map(tb => ({ item:tb.querySelector('[data-k=item]').value.trim(), qty:qtyOf(tb),
-      where:tb.querySelector('[data-k=where]').value, cost:tb.querySelector('[data-k=cost]').value.trim(), product:productOf(tb) })) };
+    shopping:$$('#shopTable tbody.item').map(tb => tb.dataset.storage
+      ? { item:tb.querySelector('[data-k=item]').value.trim(), qty:qtyOf(tb), where:'Finn Storage', cost:'', storage:JSON.parse(tb.dataset.storage) }
+      : { item:tb.querySelector('[data-k=item]').value.trim(), qty:qtyOf(tb), where:tb.querySelector('[data-k=where]').value, cost:tb.querySelector('[data-k=cost]').value.trim(), product:productOf(tb) }) };
 }
 function readAsBase64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(new Error('Could not read the poster file')); r.readAsDataURL(blob); }); }
 async function sendProgram(e, isWing){
@@ -485,6 +540,8 @@ async function sendProgram(e, isWing){
   const v = readProgram();
   if(isWing && !v.wingDate){ toast('Pick the date of your wing social.', true); $('#fDate').focus(); return; }
   if(!v.title.trim()){ toast('Give your program a title.', true); $('#fTitle').focus(); return; }
+  const tooMany = v.shopping.find(it => it.storage && it.storage.left != null && it.qty > it.storage.left);
+  if(tooMany){ toast(`Finn Storage only has ${tooMany.storage.left} ${tooMany.item}. Lower the number, or buy the rest.`, true); return; }
   const form = { ...v, shopping:v.shopping.filter(it => it.item || it.product), kind: isWing ? 'wing' : e.type, eventId: e ? e.id : '' };
   const btn = $('#send'); S.busy = true; btn.disabled = true;
   btn.innerHTML = `<span class="spin"></span> ${S.posterFile ? 'Sending (the poster can take a few seconds)…' : 'Sending…'}`;
@@ -528,8 +585,8 @@ function postStart(e){
 function plannedItems(e){
   const pr = e.program || {};
   if(Array.isArray(pr.shopping) && pr.shopping.length)
-    return pr.shopping.filter(x => x && x.item).map(x => ({ item:x.item, qty:Math.max(1, Math.round(Number(x.qty) || 1)), cost:numOf(x.cost),
-      detail:[x.product && x.product.title, x.where].filter(Boolean).join(' · ') }));
+    return pr.shopping.filter(x => x && x.item).map(x => ({ item:x.item, qty:Math.max(1, Math.round(Number(x.qty) || 1)), cost:x.storage ? 0 : numOf(x.cost),
+      storageId: x.storage && x.storage.id || '', detail: x.storage ? 'From Finn Storage' + (x.storage.spot ? ' · ' + x.storage.spot : '') + ' · goes back there if you tick it' : [x.product && x.product.title, x.where].filter(Boolean).join(' · ') }));
   return [].concat((pr.fields && pr.fields.shopping) || []).map(line => {
     line = String(line || '').trim(); if(!line) return null;
     const qm = line.match(/\sx\s?(\d+)\b/i), qty = qm ? Math.max(1, Number(qm[1])) : 1;
@@ -569,7 +626,7 @@ function postForm(list){
         ${planned.map((it, i) => { const r = backOf(it); return `<tr data-ret="${i}"><td style="padding-left:14px"><input type="checkbox" data-back ${r ? 'checked' : ''} aria-label="Returning ${esc(it.item)}" style="width:18px;height:18px"></td>
           <td><b style="font-weight:500">${esc(it.item)}</b>${it.detail ? `<div class="sub">${esc(it.detail)}</div>` : ''}</td>
           <td>${it.qty > 1 ? `<span class="retq" style="white-space:nowrap;${r ? '' : 'display:none'}">returning <input type="number" data-bq min="1" max="${it.qty}" value="${r ? Math.min(it.qty, r.qty) : it.qty}" style="width:58px;display:inline-block;border:1px solid var(--edge);background:#fff"> of ${it.qty}</span><span class="allq" style="${r ? 'display:none' : ''}">${it.qty}</span>` : '1'}</td>
-          <td style="text-align:right;padding-right:12px">${it.cost ? money(it.cost) : '<span class="sub">—</span>'}</td></tr>`; }).join('')}
+          <td style="text-align:right;padding-right:12px">${it.storageId ? '<span class="sub">Free</span>' : it.cost ? money(it.cost) : '<span class="sub">—</span>'}</td></tr>`; }).join('')}
         </tbody></table></div>
         <div id="pRetSum" class="sub" style="margin-top:8px"></div></div>` : ''}
       <div class="two" style="align-items:end"><div><label class="lbl" for="pSpent">Total amount spent</label><input class="in2" id="pSpent" inputmode="decimal" value="${esc(v.spent)}" placeholder="$0.00"></div>
@@ -596,7 +653,9 @@ function postForm(list){
   let auto = !v.spent || (planned.length && numOf(v.spent) === Math.round((plannedSum - returnsSum(readReturns(planned))) * 100) / 100);
   const retChanged = () => {
     const back = readReturns(planned), off = returnsSum(back);
-    if($('#pRetSum')) $('#pRetSum').innerHTML = plannedSum ? `Planned ${money(plannedSum)}${off ? ` − returning <b>${money(off)}</b>` : ''} = <b>${money(plannedSum - off)}</b>${auto ? ' (filled in below)' : ' · your total below is what you typed'}` : '';
+    const toStore = back.filter(x => x.storageId).map(x => x.qty + ' ' + x.item);
+    if($('#pRetSum')) $('#pRetSum').innerHTML = (plannedSum ? `Planned ${money(plannedSum)}${off ? ` − returning <b>${money(off)}</b>` : ''} = <b>${money(plannedSum - off)}</b>${auto ? ' (filled in below)' : ' · your total below is what you typed'}` : '')
+      + (toStore.length ? `${plannedSum ? '<br>' : ''}Going back to Finn Storage when you send this: <b>${esc(toStore.join(', '))}</b>` : '');
     if(auto && plannedSum){ $('#pSpent').value = money(plannedSum - off); budgetLine(); }
   };
   $$('[data-ret]').forEach(tr => {
@@ -613,7 +672,7 @@ function readReturns(planned){
   return $$('[data-ret]').map(tr => {
     const it = planned[Number(tr.dataset.ret)]; if(!it || !tr.querySelector('[data-back]').checked) return null;
     const q = tr.querySelector('[data-bq]'), n = q ? Math.max(1, Math.min(it.qty, Math.round(Number(q.value) || it.qty))) : it.qty;
-    return { item: it.item, qty: n, value: Math.round((it.cost / it.qty) * n * 100) / 100 };
+    return { item: it.item, qty: n, value: Math.round((it.cost / it.qty) * n * 100) / 100, ...(it.storageId ? { storageId: it.storageId } : {}) };
   }).filter(Boolean);
 }
 const returnsSum = list => list.reduce((a, x) => a + (Number(x.value) || 0), 0);
@@ -645,7 +704,7 @@ function demoState(){
   if(d) return d;
   const t = todayStr(), mk = (id, type, off, cfs, extra = {}) => ({ id, type, kind:KINDS[type], title:'', date:addDays(t, off), time:type === 'mnd' ? '7:30 PM' : '8:00 PM', quarterId:'demo-q', cfs,
     budget:type === 'mnd' ? 130 : type === 'ww' ? 80 : 50 * cfs.length, poster:false, checkins:0, program:{ sent:false, by:'', at:'', fields:null, shopping:null }, post:[], postMine:[], ...extra });
-  d = { today:t, hallName:HALL_NAME, lookups:true, quarter:{ id:'demo-q', name:'This quarter', start:addDays(t, -30), end:addDays(t, 50) }, cfs:['Anjie', 'Emerson', 'Claire', 'Colin', 'Mia', 'Kenna'],
+  d = { today:t, hallName:HALL_NAME, lookups:true, storage:true, quarter:{ id:'demo-q', name:'This quarter', start:addDays(t, -30), end:addDays(t, 50) }, cfs:['Anjie', 'Emerson', 'Claire', 'Colin', 'Mia', 'Kenna'],
     wingBudget:50, pillars:['Community', 'Social', 'Wellness'],
     events:[
       mk('d-mnd1', 'mnd', -4, ['Anjie', 'Emerson'], { title:'Sundae Bar', checkins:31, poster:true, program:{ sent:true, by:'Anjie (CF site)', at:'', fields:{ title:'Sundae Bar', time:'7:30 PM', location:'Lounge', description:'Make-your-own sundaes.', goals:'Meet your floor.', collaborators:['Emerson'] },
@@ -660,7 +719,7 @@ function demoState(){
 function demoApi(action, p){
   const d = demoState();
   const wait = v => new Promise(r => setTimeout(() => r({ ok:true, ...v }), 350));
-  if(action === 'cfLoad'){ d.today = todayStr(); d.lookups = true; return wait(JSON.parse(JSON.stringify(d))); }
+  if(action === 'cfLoad'){ d.today = todayStr(); d.lookups = true; d.storage = true; return wait(JSON.parse(JSON.stringify(d))); }
   if(action === 'cfProgram'){
     const f = p.form; let e = d.events.find(x => x.id === f.eventId);
     if(f.kind === 'wing' && !e){ const team = [p.by, ...f.collaborators];
@@ -676,6 +735,12 @@ function demoApi(action, p){
     const mk = (store, title, price) => ({ store, title, price, url:'https://www.' + store + '.com/', img:'', size: (title.match(/(\d+(?:\.\d+)?) ?oz/) ? '1 pack · ' + title.match(/(\d+(?:\.\d+)?) ?oz/)[1] + ' oz' : /(\d+) count/.test(title) ? title.match(/(\d+) count/)[1] + ' count' : ''), unit:'' });
     return wait({ q, results:[mk('walmart', 'Great Value ' + Q + ', 25.5 oz', 3.98), mk('walmart', Q + ', Family Size, 18.12 oz', 4.48), mk('target', Q + ' Family Size - 18.12 oz', 4.79), mk('amazon', Q + ', Party Size, 24 count', 6.98)] });
   }
+  if(action === 'cfStorage') return wait({ items:[
+    { id:'s1', name:'Paper plates', area:'Staff workroom', spot:'Cabinet 5', category:'Party supplies', qty:'50', left:50 },
+    { id:'s2', name:'Plastic forks', area:'Staff workroom', spot:'Cabinet 5', category:'Party supplies', qty:'~120', left:120 },
+    { id:'s3', name:'Markers', area:'Staff workroom', spot:'Cabinet 1', category:'Art supplies', qty:'a few', left:null },
+    { id:'s4', name:'Napkins', area:'Staff workroom', spot:'Cabinet 1', category:'Party supplies', qty:'0', left:0 },
+    { id:'s5', name:'Tea bags', area:'Staff kitchen', spot:'Staff kitchen', category:'Food', qty:'~20', left:20 } ] });
   if(action === 'cfLink'){
     const host = (String(p.url).match(/^https?:\/\/(?:www\.)?([^\/?#]+)/i) || [])[1] || 'store';
     const store = /amazon/.test(host) ? 'amazon' : /walmart/.test(host) ? 'walmart' : /target/.test(host) ? 'target' : host;

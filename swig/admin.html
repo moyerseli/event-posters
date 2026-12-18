@@ -1183,6 +1183,7 @@ async function decide(e, status, note, btn){
   await guarded(btn, async () => {
     const r = await api('review', { eventId:e.id, status, note, sig:(f.review||{}).sig || '' });
     f.review = r.review;
+    if(r.storage && r.storage.error) setTimeout(() => toast('Finn Storage: ' + r.storage.error + ' Fix the count on Finn Storage by hand if needed.', true), 2600);
     toast(status === 'approved' ? `Approved${r.emailed ? ' and emailed ' + e.cfs.join(', ') : ''}` : status === 'denied' ? `Denied${r.emailed ? ' and emailed ' + e.cfs.join(', ') : ''}` : 'Moved back to Waiting');
     render();
   });
@@ -1195,6 +1196,10 @@ function apCard(e){
   const list = items.length ? `<div class="aplist">${items.map(it => `<div><span>${it.cf && /^https:\/\//.test(it.cf.img||'') ? `<img src="${esc(it.cf.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${esc(it.name)}${it.qty > 1 ? ' ×' + it.qty : ''}${it.cf ? ` · <a href="${esc(it.cf.url)}" target="_blank" rel="noopener">${esc(storeName(it.cf.store))}</a>${it.cf.size ? ' · ' + esc(it.cf.size) : ''}` : ''}</span><span>${cost(it) ? money(cost(it)) : ''}</span></div>`).join('')}
       ${sum ? `<div style="font-weight:600"><span>Total</span><span style="color:${budget && sum > budget ? '#8f1d12' : '#1d5a32'}">${money(sum)}${budget ? ' of ' + money(budget) + (sum > budget ? ' · over' : ' ✓') : ''}</span></div>` : ''}</div>`
     : (fl.shopping && fl.shopping.length ? `<div class="v">${esc([].concat(fl.shopping).join('\n'))}</div>` : '<div class="v muted">No shopping list.</div>');
+  const fromStore = (resp.items || []).filter(x => x && x.storage);
+  const tookTxt = (r.taken || []).map(t => (t.n - (t.back || 0)) + ' ' + t.name).join(', ');
+  const storeList = fromStore.length ? `<div class="k" style="margin-top:12px">From Finn Storage (free)</div><div class="aplist">${fromStore.map(x => `<div><span>${esc(x.item)}${Number(x.qty) > 1 ? ' ×' + esc(x.qty) : ''}</span><span class="sub">${esc(x.storage.spot || '')}</span></div>`).join('')}</div>
+    <div class="sub" style="margin-top:6px">${r.status === 'approved' && tookTxt ? 'Taken out of Finn Storage: ' + esc(tookTxt) + '.' : 'These come out of Finn Storage when you approve, and go back if you deny it or undo the approval.'}</div>` : '';
   const field = (k, label) => fl[k] && (!Array.isArray(fl[k]) || fl[k].length) ? `<div class="k">${label}</div><div class="v">${esc([].concat(fl[k]).join(', '))}</div>` : '';
   const pill = r.status === 'approved' ? 'Approved' : r.status === 'denied' ? 'Denied' : r.before ? `Changed since it was ${r.before.status}` : 'Waiting for review';
   const decided = r.status !== 'pending' ? `<div class="decided ${r.status}"><b>${r.status === 'approved' ? 'Approved' : 'Denied'}${r.at ? ' on ' + esc(shortDay(r.at)) : ''}.</b>${r.note ? ` “${esc(r.note)}”` : ''}${r.status === 'denied' ? ' Waiting for the CF to fix it and send it again.' : ''}</div>`
@@ -1210,7 +1215,7 @@ function apCard(e){
     ${decided}
     <div class="apgrid"><div>${field('description', 'Description')}${field('goals', 'Learning outcomes / goals')}${field('collaborators', 'Collaborators')}
         <div class="k">Poster</div>${posterDone(e) ? `<div class="v"><button class="btn small" data-ap="view">View poster</button> <span class="sub">${esc(e.posterName || '')}</span></div>` : '<div class="v muted">No poster yet.</div>'}</div>
-      <div><div class="k">Shopping list</div>${list}</div></div>
+      <div><div class="k">Shopping list</div>${list}${storeList}</div></div>
     <div class="apacts">${acts}</div><div class="denyslot"></div></div>`;
 }
 
@@ -1242,7 +1247,7 @@ function shopItems(e){
   if(Array.isArray(r.items)){
     const seen = new Set(), out = [];
     r.items.forEach(x => {
-      const name = String(x.item || '').trim(); if(!name) return;
+      const name = String(x.item || '').trim(); if(!name || x.storage) return;   // from Finn Storage: nothing to buy
       const q = normItem(name); if(!q || seen.has(q)) return; seen.add(q);
       const qty = Math.max(1, Math.round(Number(x.qty) || 1)), cf = x.product && x.product.title && x.product.url ? x.product : null;
       out.push({ raw: name + (qty > 1 ? ' x' + qty : ''), name, q, qty, est: Number(x.cost) || null, cf, key: e.id + '|' + q });
@@ -2306,6 +2311,12 @@ function renderSettings(){
     ${!S.demo && (S.backend||0) < 9 ? '<div class="msg bad">The Apps Script is running older code, so the CF site can\'t save forms yet. Paste in the newest Code.gs and deploy a new version.</div>' : ''}
     <div class="hint">The Google Form settings below still work if some CFs keep using the forms. Leave them blank if everyone uses the CF site.</div></div>
 
+  <div class="card section" id="storeCard"><h2>Finn Storage</h2>
+    <p>CFs can add things from the storage site to their program form's shopping list for free. When you approve the form they come out of storage (logged under the CF's name); denying it or undoing the approval puts them back, and so does anything the CF marks as returned on the post-program form.</p>
+    <div class="field"><label>Storage site's Apps Script link (/exec)</label><input type="url" id="sStore" value="${esc(st.storageApi || '')}" placeholder="https://script.google.com/macros/s/…/exec">
+      <div class="hint">${st.storageApi ? 'Linked. Clear it and save to turn this off.' : 'Blank = off. For a hall with its own storage site, paste that site\'s /exec link.'}</div></div>
+    <button class="btn" id="saveStore">Save</button>${!S.demo && (S.backend||0) < 12 ? '<div class="msg bad" style="margin-top:10px">The Apps Script is running older code, so this doesn\'t work yet. Paste in the newest Code.gs and deploy a new version.</div>' : ''}</div>
+
   <div class="card section"><h2>Program form (Google Form, optional)</h2>
     ${/^https?:\/\//i.test(st.formLink||'') || /^https?:\/\//i.test(st.formSheetUrl||'') ? `<div class="linkrow">
       ${/^https?:\/\//i.test(st.formLink||'') ? `<a class="btn small primary" href="${esc(st.formLink)}" target="_blank" rel="noopener">Open the form ↗</a><button class="btn small" id="copyFormLink" title="${esc(st.formLink)}">Copy form link</button>` : ''}
@@ -2369,6 +2380,9 @@ function renderSettings(){
       const d = await api('load'); S.posterFolders = d.posterFolders || {}; S.settings = d.settings || S.settings;
     });
   };
+  $('#saveStore').onclick = async ev => { const v = $('#sStore').value.trim();
+    if(v && !/^https:\/\/script\.google\.com\/macros\/s\/[^\/]+\/exec/.test(v)){ toast('That should be an Apps Script link ending in /exec.', true); return; }
+    await guarded(ev.currentTarget, async () => { await api('saveSettings', { settings:{ storageApi: v } }); S.settings.storageApi = v; toast(v ? 'Finn Storage linked' : 'Finn Storage turned off'); renderSettings(); }); };
   $('#copyCf').onclick = async () => { const u = cfSiteUrl();
     try{ await navigator.clipboard.writeText(u); }catch(err){ const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
     toast('Copied the CF site link'); };
