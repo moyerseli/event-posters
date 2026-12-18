@@ -112,6 +112,20 @@
   .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
   @keyframes sp{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+  .attwrap{max-width:720px;margin:0 auto;padding:20px 16px 90px}
+  .at-count{display:flex;align-items:baseline;gap:8px;margin:14px 2px 8px} .at-count b{font-size:34px;line-height:1}
+  .at-sticky{position:sticky;top:0;background:var(--bg);padding:8px 0 6px;z-index:5}
+  .at-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none} .at-chips::-webkit-scrollbar{display:none}
+  .at-chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+  .at-chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  .at-list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:6px}
+  .at-p{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+  .at-p:first-child{border-top:0} .at-p.here{background:#d3e9dc} .at-p.pending{opacity:.6}
+  .at-av{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff}
+  .at-who{flex:1;min-width:0} .at-who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .at-tick{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;color:transparent;font-weight:800}
+  .here .at-tick{background:#1a7f4b;border-color:#1a7f4b;color:#fff}
+  .at-empty{padding:18px;text-align:center;color:var(--muted)}
   .linkish{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer;font-size:13px}
   @media (max-width:760px){
     header .in{padding:10px 14px}
@@ -145,7 +159,7 @@
 <script>
 /* The CF site: CFs send the program form (with their poster) and the post-program form here instead of Google Forms.
    Answers go to the same Google Sheet as the staff page (admin.html), which shows them like form responses.
-   It's open to anyone with the link (no code); the attendance page (attendance.html) keeps its code. */
+   The forms are open to anyone with the link (no code); the Attendance tab needs the CF code, since it shows residents' names. */
 const HALL_NAME = 'Dunne Hall';   // this hall's name; each hall has its own copy of this page in its own folder
 const API_URL = '';   // ← paste this hall's Apps Script web app link here (the same one as in admin.html), between the quotes (it ends in /exec)
 const KINDS = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday', wing:'Wing social' };
@@ -161,17 +175,18 @@ const addDays = (s, n) => { const d = toD(s); d.setUTCDate(d.getUTCDate() + n); 
 const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
 const numOf = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) ? n : 0; };
 
-const S = { data:null, postAny: LS.get('cf_post_any', false), me: LS.get('ep_att_me', ''), tab: LS.get('cf_tab', 'program'), sel:'', all:false, drafts:{}, busy:false, posterFile:null };
+const S = { data:null, postAny: LS.get('cf_post_any', false), me: LS.get('ep_att_me', ''), tab: /^#(att|attendance)$/.test(location.hash) ? 'att' : LS.get('cf_tab', 'program'), sel:'', all:false, drafts:{}, busy:false, posterFile:null };
 let toastTimer;
 function toast(msg, bad){ let t = $('.toast'); if(!t){ t = document.createElement('div'); document.body.appendChild(t); } t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), bad ? 7000 : 3000); }
 
 async function api(action, payload = {}){
   if(!API_URL) return demoApi(action, payload);
-  const body = JSON.stringify({ action, ...payload });
+  // Attendance shows residents' names, so it needs the CF code (the forms don't).
+  const body = JSON.stringify({ action, ...(action.indexOf('att') === 0 ? { attCode: LS.get('ep_attcode_cf', '') } : {}), ...payload });
   const send = () => fetch(API_URL, { method:'POST', body });
   let res;
   // Google sometimes never answers a request; loading is safe to ask twice.
-  if(action === 'cfLoad') res = await Promise.race([send(), new Promise(r => setTimeout(r, 15000)).then(send)]);
+  if(action === 'cfLoad' || action === 'attLoad') res = await Promise.race([send(), new Promise(r => setTimeout(r, 15000)).then(send)]);
   else res = await send();
   let d; try{ d = await res.json(); }catch(e){ throw new Error('Couldn\'t reach Google. If you use an ad blocker, pause it for this site.'); }
   if(!d.ok) throw new Error(d.error || 'Something went wrong');
@@ -216,13 +231,13 @@ function render(){
   $('#me').classList.toggle('need', !S.me);
   $('#nav').innerHTML = `<button data-tab="program" class="${S.tab === 'program' ? 'on' : ''}">Program form</button>
     <button data-tab="post" class="${S.tab === 'post' ? 'on' : ''}">Post-program form</button>
-    <a href="attendance.html">Attendance</a>`;
+    <button data-tab="att" class="${S.tab === 'att' ? 'on' : ''}">Attendance</button>`;
   $$('#nav [data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; LS.set('cf_tab', S.tab); S.sel = ''; render(); });
   if(!d.cfs.length){ $('#app').innerHTML = `<main><div class="panel"><h2>No CFs yet</h2><p class="lead">Your ARD adds the CFs on the staff page (Settings → CFs). Then pick your name at the top.</p></div></main>`; return; }
   if(!S.me){ $('#app').innerHTML = `<main><div class="panel"><h2>Who are you?</h2><p class="lead">Pick your name at the top right to see your events. This device remembers it.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${d.cfs.map(n => `<button class="btn" data-me="${esc(n)}">${esc(n)}</button>`).join('')}</div></div></main>`;
     $$('[data-me]').forEach(b => b.onclick = () => setMe(b.dataset.me)); return; }
-  if(S.tab === 'post') renderPost(); else renderProgram();
+  if(S.tab === 'post') renderPost(); else if(S.tab === 'att') renderAtt(); else renderProgram();
 }
 function setMe(n){ S.me = n; LS.set('ep_att_me', n); S.sel = ''; S.all = false; render(); }
 $('#me').onchange = e => setMe(e.target.value);
@@ -616,7 +631,7 @@ function postForm(list){
       <div style="flex:1 1 180px"><label class="lbl" for="pPillar">Program pillar</label>${pillarField}</div></div>
     <div><p class="sec">1 · Attendance</p><div class="stack">
       <div class="two"><div><label class="lbl" for="pAtt">How many residents came?</label><input class="in2" id="pAtt" inputmode="numeric" value="${esc(v.attended)}">
-          ${e.checkins ? `<div class="sub" style="margin-top:6px">The attendance page counted ${e.checkins} check-in${e.checkins === 1 ? '' : 's'}.</div>` : ''}</div>
+          ${e.checkins ? `<div class="sub" style="margin-top:6px">The Attendance tab counted ${e.checkins} check-in${e.checkins === 1 ? '' : 's'}.</div>` : ''}</div>
         <div><label class="lbl" for="pStay">How many stayed the whole time?</label><input class="in2" id="pStay" inputmode="numeric" value="${esc(v.stayed)}"></div></div>
       ${ta('pExp', 'Did attendance meet your expectations? What affected it?', v.expectations)}</div></div>
     <div><p class="sec">2 · Budget</p><div class="stack">
@@ -698,6 +713,101 @@ async function sendPost(e){
 
 window.addEventListener('beforeunload', saveDraft);
 
+/* ---------- attendance: check residents in at events (needs the CF code) ---------- */
+const AT = { data:null, eventId: LS.get('ep_att_event', ''), q:'', floor:'', pending:new Map(), walk:false, err:'', loading:false };
+const atName = e => e.title ? `${e.title} (${e.kind || KINDS[e.type] || 'Event'})` : (e.kind || KINDS[e.type] || 'Event');
+const AT_COLORS = ['#7a1f2b','#11756b','#b4461d','#4b4fa8','#5b2d8e','#1a6a9a','#8a5a00','#2e7d32'];
+const atInitials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+const atColor = n => AT_COLORS[[...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AT_COLORS.length];
+function atPick(events, today){
+  const sorted = [...events].sort((a, b) => a.date.localeCompare(b.date));
+  return (sorted.find(e => e.date === today) || [...sorted].reverse().find(e => e.date < today && e.date >= addDays(today, -3)) || sorted.find(e => e.date > today) || sorted[sorted.length - 1] || {}).id || '';
+}
+async function atLoad(){
+  const d = await api('attLoad');
+  AT.data = d; AT.err = '';
+  if(!d.events.find(e => e.id === AT.eventId)) AT.eventId = atPick(d.events, d.today);
+}
+function renderAtt(){
+  const app = $('#app');
+  if(!AT.data){
+    if(LS.get('ep_attcode_cf', '') && !AT.err){
+      app.innerHTML = '<div class="attwrap"><div class="card"><span class="spin"></span> Loading attendance…</div></div>';
+      if(!AT.loading){ AT.loading = true; atLoad().catch(e => { AT.err = e.message; if(/code/i.test(e.message)) LS.set('ep_attcode_cf', ''); }).finally(() => { AT.loading = false; if(S.tab === 'att') renderAtt(); }); }
+      return;
+    }
+    app.innerHTML = `<div class="attwrap"><div class="card"><h2 style="margin:0 0 6px;font-size:20px">Enter the CF code</h2>
+      <p class="sub" style="margin:0 0 12px">Attendance shows residents' names, so it needs the code. Your ARD has it, and this device remembers it.</p>
+      ${!API_URL ? '<div class="msg" style="margin:0 0 12px;background:#f1e2c6;color:#7a4a06">Demo: the code is <b>demo123</b>.</div>' : ''}
+      <input class="in2" type="password" id="atCode" autocomplete="off" placeholder="CF code">
+      <button class="btn primary" id="atGo" style="width:100%;margin-top:10px">Open attendance</button>${AT.err ? `<div class="msg" style="margin-top:10px">${esc(AT.err)}</div>` : ''}</div></div>`;
+    const go = () => { const c = $('#atCode').value.trim(); if(!c) return; LS.set('ep_attcode_cf', c); AT.err = ''; renderAtt(); };
+    $('#atGo').onclick = go; $('#atCode').onkeydown = e => { if(e.key === 'Enter') go(); }; $('#atCode').focus();
+    return;
+  }
+  const d = AT.data, today = d.today;
+  if(!d.events.length){ app.innerHTML = '<div class="attwrap"><div class="card at-empty">No events in the last or next three weeks.</div></div>'; return; }
+  const ev = d.events.find(e => e.id === AT.eventId);
+  const here = atHere();
+  const floors = [...new Set(d.residents.map(r => r.floor).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric:true }));
+  if(AT.floor && AT.floor !== '__here' && !floors.includes(AT.floor)) AT.floor = '';
+  const q = AT.q.trim().toLowerCase();
+  const list = d.residents.filter(r => (!q || r.name.toLowerCase().includes(q) || String(r.room || '').toLowerCase().includes(q))
+      && (!AT.floor || (AT.floor === '__here' ? here.has(r.id) : r.floor === AT.floor))).sort((a, b) => a.name.localeCompare(b.name));
+  const groups = [['Today', e => e.date === today], ['Earlier', e => e.date < today], ['Coming up', e => e.date > today]];
+  app.innerHTML = `<div class="attwrap">
+    <div class="card" style="padding:12px"><label class="lbl" for="atEv">Event</label>
+      <select id="atEv" class="in2">${groups.map(([g, f]) => { const evs = d.events.filter(f).sort((a, b) => g === 'Earlier' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)); return evs.length ? `<optgroup label="${g}">${evs.map(e => `<option value="${esc(e.id)}" ${e.id === AT.eventId ? 'selected' : ''}>${esc(fmtDate(e.date) + ' · ' + atName(e))}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
+      <div class="sub" style="margin-top:8px">Checking in as <b>${esc(S.me)}</b> (change it at the top) · <button class="linkish" id="atLock">Lock attendance on this device</button></div></div>
+    <div class="at-count"><b>${here.size}</b><span class="sub" style="font-size:15px">here${ev && ev.date > today ? ' · this event is on ' + esc(fmtDate(ev.date)) : ''}</span></div>
+    <div class="at-sticky"><input type="search" id="atQ" class="in2" placeholder="Search name or room" value="${esc(AT.q)}" autocomplete="off">
+      <div class="at-chips"><button class="at-chip ${!AT.floor ? 'on' : ''}" data-f="">Everyone</button><button class="at-chip ${AT.floor === '__here' ? 'on' : ''}" data-f="__here">Here (${here.size})</button>${floors.map(f => `<button class="at-chip ${AT.floor === f ? 'on' : ''}" data-f="${esc(f)}">Floor ${esc(f)}</button>`).join('')}</div></div>
+    <div class="at-list">${list.map(r => { const key = AT.eventId + '|' + r.id;
+      return `<div class="at-p ${here.has(r.id) ? 'here' : ''} ${AT.pending.has(key) ? 'pending' : ''}" data-id="${esc(r.id)}" role="button" tabindex="0" aria-pressed="${here.has(r.id)}">
+        <div class="at-av" style="background:${atColor(r.name)}">${esc(atInitials(r.name))}</div>
+        <div class="at-who"><b>${esc(r.name)}</b><span class="sub">${[r.floor && 'Floor ' + r.floor, r.room && 'Room ' + r.room].filter(Boolean).map(esc).join(' · ')}</span></div>
+        <div class="at-tick">✓</div></div>`; }).join('') || `<div class="at-empty">${d.residents.length ? 'No one matches.' : 'No residents on the list yet. Your ARD adds them on the staff page.'}</div>`}</div>
+    ${AT.walk ? `<div class="card" style="margin-top:12px"><label class="lbl">Someone not on the list</label>
+      <div style="display:flex;gap:10px"><input class="in2" type="text" id="wName" placeholder="Their name" value="${esc(AT.q.trim())}"><input class="in2" type="text" id="wFloor" placeholder="Floor (optional)" style="max-width:150px"></div>
+      <div style="display:flex;gap:10px;margin-top:10px"><button class="btn" id="wCancel">Cancel</button><button class="btn primary" id="wGo" style="font-size:15px;padding:10px 16px">Check them in</button></div></div>`
+      : `<button class="btn" id="walkin" style="margin-top:12px;width:100%">+ ${q ? `Add “${esc(AT.q.trim())}”` : 'Someone not on the list'}</button>`}</div>`;
+  $('#atEv').onchange = e => { AT.eventId = e.target.value; LS.set('ep_att_event', AT.eventId); renderAtt(); };
+  $('#atLock').onclick = () => { LS.set('ep_attcode_cf', ''); AT.data = null; renderAtt(); };
+  const qi = $('#atQ'); qi.oninput = () => { AT.q = qi.value; const p = qi.selectionStart; renderAtt(); const n = $('#atQ'); n.focus(); n.setSelectionRange(p, p); };
+  $$('[data-f]').forEach(b => b.onclick = () => { AT.floor = b.dataset.f; renderAtt(); });
+  $$('.at-p').forEach(p => { p.onclick = () => atMark(p.dataset.id, !here.has(p.dataset.id)); p.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); p.click(); } }; });
+  if($('#walkin')) $('#walkin').onclick = () => { AT.walk = true; renderAtt(); $('#wName').focus(); };
+  if($('#wCancel')){ $('#wCancel').onclick = () => { AT.walk = false; renderAtt(); }; $('#wGo').onclick = atWalkIn; $('#wName').onkeydown = e => { if(e.key === 'Enter') atWalkIn(); }; }
+}
+function atHere(){
+  const set = new Set(AT.data.attendance.filter(a => a.eventId === AT.eventId).map(a => a.residentId));
+  AT.pending.forEach((on, key) => { const [ev, id] = key.split('|'); if(ev === AT.eventId){ if(on) set.add(id); else set.delete(id); } });
+  return set;
+}
+async function atMark(id, on){
+  const key = AT.eventId + '|' + id, eventId = AT.eventId;
+  AT.pending.set(key, on); renderAtt();
+  try{
+    await api('attMark', { eventId, residentId:id, here:on, by:S.me });
+    AT.data.attendance = AT.data.attendance.filter(a => !(a.eventId === eventId && a.residentId === id));
+    if(on) AT.data.attendance.push({ eventId, residentId:id, at:new Date().toISOString(), by:S.me });
+  }catch(e){ toast('Didn\'t save: ' + e.message, true); }
+  AT.pending.delete(key); if(S.tab === 'att') renderAtt();
+}
+function atWalkIn(){
+  const name = $('#wName').value.replace(/\s+/g, ' ').trim(), floor = $('#wFloor').value.trim();
+  if(!name){ toast('Type their name.', true); return; }
+  const btn = $('#wGo'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  api('attMark', { eventId:AT.eventId, name, floor, here:true, by:S.me }).then(r => {
+    if(r.added) AT.data.residents.push(r.added);
+    AT.data.attendance.push({ eventId:AT.eventId, residentId:r.residentId, at:new Date().toISOString(), by:S.me });
+    AT.q = ''; AT.walk = false; toast(`${name} checked in`); renderAtt();
+  }).catch(e => { toast('Didn\'t save: ' + e.message, true); renderAtt(); });
+}
+// Other CFs may be checking people in at the same event: refresh every 20 seconds while nothing is saving.
+setInterval(() => { if(S.tab === 'att' && AT.data && !AT.pending.size && document.visibilityState === 'visible' && document.activeElement !== $('#atQ') && !AT.walk)
+  api('attLoad').then(d => { AT.data.attendance = d.attendance; AT.data.residents = d.residents; if(S.tab === 'att' && !AT.walk) renderAtt(); }).catch(() => {}); }, 20000);
+
 /* ---------- demo mode (no API_URL): sample events, kept in this browser ---------- */
 function demoState(){
   let d = LS.get('cf_demo', null);
@@ -734,6 +844,16 @@ function demoApi(action, p){
     const q = String(p.q || '').trim(), Q = q.replace(/\b\w/g, c => c.toUpperCase());
     const mk = (store, title, price) => ({ store, title, price, url:'https://www.' + store + '.com/', img:'', size: (title.match(/(\d+(?:\.\d+)?) ?oz/) ? '1 pack · ' + title.match(/(\d+(?:\.\d+)?) ?oz/)[1] + ' oz' : /(\d+) count/.test(title) ? title.match(/(\d+) count/)[1] + ' count' : ''), unit:'' });
     return wait({ q, results:[mk('walmart', 'Great Value ' + Q + ', 25.5 oz', 3.98), mk('walmart', Q + ', Family Size, 18.12 oz', 4.48), mk('target', Q + ' Family Size - 18.12 oz', 4.79), mk('amazon', Q + ', Party Size, 24 count', 6.98)] });
+  }
+  if(action === 'attLoad' || action === 'attMark'){
+    if(LS.get('ep_attcode_cf', '') !== 'demo123') return Promise.reject(new Error('That code isn\'t right. In this demo it\'s demo123.'));
+    d.att = d.att || { residents:[['Alex Kim','2','214'],['Bea Lopez','2','218'],['Cam Patel','3','305'],['Dana Wu','3','311'],['Eli Moreno','4','402'],['Fay Okafor','4','410']].map(([name, floor, room], i) => ({ id:'r' + i, name, floor, room })), attendance:[] };
+    if(action === 'attLoad') return wait({ today:todayStr(), hallName:HALL_NAME, cfs:d.cfs, events:d.events.filter(e => e.date >= addDays(todayStr(), -21) && e.date <= addDays(todayStr(), 21)), residents:d.att.residents, attendance:d.att.attendance });
+    let id = p.residentId, added = null;
+    if(!id){ added = { id:'r' + Date.now(), name:p.name, floor:p.floor || '', room:'' }; d.att.residents.push(added); id = added.id; }
+    d.att.attendance = d.att.attendance.filter(a => !(a.eventId === p.eventId && a.residentId === id));
+    if(p.here !== false) d.att.attendance.push({ eventId:p.eventId, residentId:id, at:new Date().toISOString(), by:p.by });
+    LS.set('cf_demo', d); return wait({ residentId:id, added });
   }
   if(action === 'cfStorage') return wait({ items:[
     { id:'s1', name:'Paper plates', area:'Staff workroom', spot:'Cabinet 5', category:'Party supplies', qty:'50', left:50 },

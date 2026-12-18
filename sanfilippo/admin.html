@@ -1670,7 +1670,7 @@ async function linkPost(key, eventId){
 // The hall's residents and who CFs checked in at each event (on attendance.html). Names only come from Google
 // with the attendance code, which this browser keeps after it's typed once (Lock forgets it).
 function attCode(){ return LS.get('ep_attcode', ''); }
-function attendanceUrl(){ try{ return new URL('attendance.html', location.href).href; }catch(e){ return 'attendance.html'; } }
+function attendanceUrl(){ try{ return new URL('cf.html#att', location.href).href; }catch(e){ return 'cf.html#att'; } }   // the CF site's Attendance tab
 // The CF site (cf.html): where CFs send the program form, their poster and the post-program form.
 function cfSiteUrl(){ try{ return new URL('cf.html', location.href).href; }catch(e){ return 'cf.html'; } }
 async function loadPeople(code){
@@ -1690,7 +1690,7 @@ function renderResidents(){
   if(!S.demo && (S.backend || 0) < 7){ body.innerHTML = '<div class="msg bad">The Apps Script is running older code, so resident attendance isn\'t there yet. Paste in the newest Code.gs, Save, then Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.</div>'; return; }
   if(!S.settings.attCodeSet){
     body.innerHTML = `<div class="card section" style="max-width:640px"><h2>Set up resident attendance</h2>
-      <p>CFs check residents in at events on the attendance page. Residents' names are only shown to someone with the <b>attendance code</b>, here and on that page. Pick a code to share with your CFs (at least 6 characters).</p>
+      <p>CFs check residents in at events on the CF site's Attendance tab. Residents' names are only shown to someone with the <b>attendance code</b>, here and on that page. Pick a code to share with your CFs (at least 6 characters).</p>
       <div class="row2"><div class="field"><label>Attendance code</label><input type="text" id="newCode" autocomplete="off"></div>
       <div class="field"><label>Type it again</label><input type="text" id="newCode2" autocomplete="off"></div></div>
       <button class="btn primary" id="makeCode">Create the code</button></div>`;
@@ -1735,7 +1735,7 @@ function renderResidents(){
       <div class="acts2">
         <button class="btn small primary" id="upRoster" title="A CSV from the housing system: Name First, Name Last, Room, Email">⬆ Upload roster</button>
         <button class="btn small" id="addRes">+ Add</button>
-        <a class="btn small" href="${esc(attendanceUrl())}" target="_blank" rel="noopener" title="The page CFs use to check residents in">Attendance page ↗</a>
+        <a class="btn small" href="${esc(attendanceUrl())}" target="_blank" rel="noopener" title="The CF site Attendance tab, where CFs check residents in">Attendance ↗</a>
         <a class="btn small" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener" title="Where CFs send their program and post-program forms (no code needed)">CF site ↗</a>
         <button class="btn small" id="copyAtt">Copy link</button>
         <button class="btn small" id="attMore" title="Change the code or lock this browser">⋯</button>
@@ -1762,7 +1762,7 @@ function renderResidents(){
   body.querySelectorAll('.rt-row').forEach(row => row.onclick = ev => { if(ev.target.closest('button')) return; S.resOpen2 = S.resOpen2 || {}; S.resOpen2[row.dataset.rid] = !S.resOpen2[row.dataset.rid]; renderResidents(); });
   body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editResident(P.residents.find(r => r.id === b.dataset.edit)));
   $('#addRes').onclick = addResidents; $('#upRoster').onclick = uploadRoster;
-  $('#copyAtt').onclick = async () => { try{ await navigator.clipboard.writeText(attendanceUrl()); }catch(e){} toast('Copied the attendance page link'); };
+  $('#copyAtt').onclick = async () => { try{ await navigator.clipboard.writeText(attendanceUrl()); }catch(e){} toast('Copied the attendance link'); };
   $('#attMore').onclick = attCodeMenu;
 }
 async function saveResidents(list, msg){
@@ -1898,7 +1898,7 @@ function editResident(r){
     danger:'Take off the list', onDanger: async () => { await saveResidents(S.people.residents.filter(x => x.id !== r.id), `${r.name} taken off the list`); } });
 }
 function attCodeMenu(){
-  openModal({ title:'Attendance code', body:`<p style="margin-top:0">CFs type this code on the attendance page. Changing it signs out every CF's browser until they type the new one. Check-ins are kept.</p>
+  openModal({ title:'Attendance code', body:`<p style="margin-top:0">CFs type this code on the CF site Attendance tab. Changing it signs out every CF's browser until they type the new one. Check-ins are kept.</p>
       <div class="row2"><div class="field"><label>New code</label><input type="text" id="chCode" autocomplete="off"></div><div class="field"><label>Type it again</label><input type="text" id="chCode2" autocomplete="off"></div></div>
       <div class="sub">Forgot it? In Apps Script, run <code>resetAttendanceCode</code>, then set a new one here.</div>`,
     ok:'Change the code', onOk: async () => { const a = $('#chCode').value.trim(), b = $('#chCode2').value.trim();
@@ -2318,7 +2318,7 @@ function renderSettings(){
   <div class="card section" id="cfCard"><h2>CF site</h2>
     <div class="linkrow"><a class="btn small primary" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener">Open the CF site ↗</a><button class="btn small" id="copyCf">Copy link</button>
 </div>
-    <p>CFs send the program form (with their poster) and the post-program form on the CF site, so you don't need Google Forms. What they send shows on the Schedule, Shopping and Results tabs. Anyone with the link can open it, no code needed (the attendance page keeps its code).</p>
+    <p>CFs send the program form (with their poster) and the post-program form on the CF site, so you don't need Google Forms. What they send shows on the Schedule, Shopping and Results tabs. Anyone with the link can open it, no code needed (its Attendance tab still needs the CF code).</p>
     ${!S.demo && (S.backend||0) < 9 ? '<div class="msg bad">The Apps Script is running older code, so the CF site can\'t save forms yet. Paste in the newest Code.gs and deploy a new version.</div>' : ''}
     <div class="hint">The Google Form settings below still work if some CFs keep using the forms. Leave them blank if everyone uses the CF site.</div></div>
 

@@ -391,13 +391,13 @@ function renderResults(){
 function renderHalls(){
   const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
   const list = JSON.stringify(hallList().filter(h => h.api !== 'demo').map(({ name, api, site }) => ({ name, api: api || '', site: site || '' })), null, 2);
-  const attOf = site => String(site || '').replace(/admin\.html(\?.*)?$/, 'attendance.html');
+  const attOf = site => String(site || '').replace(/admin\.html(\?.*)?$/, 'cf.html#att');
   const cfOf = site => String(site || '').replace(/admin\.html(\?.*)?$/, 'cf.html');
   const short = H => H.status === 'ok' ? '<span class="yes">✓ Connected</span>' : H.status === 'notset' ? '<span class="muted">Not connected yet</span>'
     : H.status === 'loading' || H.status === 'cached' ? '<span class="muted">Loading…</span>' : '<span style="color:#8f1d12">Couldn\'t reach it</span>';
   $('#app').innerHTML = `
     <div class="card section" id="hallDir"><h2>Hall websites</h2>
-      <p class="sub" style="margin-top:0">Each hall's own site. The <b>staff page</b> is for the ARD and RD. The <b>CF site</b> is where CFs send their program and post-program forms, and the <b>attendance page</b> is where they check residents in (it needs the hall's CF code).</p>
+      <p class="sub" style="margin-top:0">Each hall's own site. The <b>staff page</b> is for the ARD and RD. The <b>CF site</b> is where CFs send their program and post-program forms and check residents in on its Attendance tab (that tab needs the hall's CF code).</p>
       <div class="hgrid">${S.halls.map(H => H.cfg.site ? `<div class="htile"><div class="htop">${hallTag(H)} ${short(H)}</div>
         <div class="hbtns"><a class="btn small primary" href="${esc(H.cfg.site)}" target="_blank" rel="noopener">Staff page ↗</a>
           <a class="btn small" href="${esc(cfOf(H.cfg.site))}" target="_blank" rel="noopener">CF site ↗</a>
@@ -407,7 +407,7 @@ function renderHalls(){
     <div class="card section"><h2>Connection status</h2><div class="twrap"><table class="t">
       <tr><th>Hall</th><th>Status</th><th>Events</th><th>Residents</th><th></th></tr>
       ${S.halls.map(H => { const d = H.data, v = d && d.backend || 0;
-        const status = H.status === 'notset' ? `<span class="muted">Not connected yet</span><div class="sub">Add its Apps Script link below${H.cfg.site ? ', and in its admin.html and attendance.html' : ''}.</div>` : H.status === 'ok' ? `<span class="yes">✓ Loaded</span> <span class="sub">${ago(H.at)}</span>` : H.status === 'loading' || H.status === 'cached' ? '<span class="spin"></span> Loading…'
+        const status = H.status === 'notset' ? `<span class="muted">Not connected yet</span><div class="sub">Add its Apps Script link below${H.cfg.site ? ', and in its admin.html and cf.html' : ''}.</div>` : H.status === 'ok' ? `<span class="yes">✓ Loaded</span> <span class="sub">${ago(H.at)}</span>` : H.status === 'loading' || H.status === 'cached' ? '<span class="spin"></span> Loading…'
           : `<span style="color:#8f1d12">Couldn't reach it</span><div class="sub">${esc(H.error)}</div>`;
         return `<tr><td>${hallTag(H)}</td><td>${status}${d && v && v < 8 ? '<div class="sub">Running older Code.gs: residents reached won\'t show until it\'s updated.</div>' : ''}</td>
           <td>${d ? (d.events || []).length : '—'}</td><td>${d && d.attSummary ? d.attSummary.residents : '—'}</td>
