@@ -47,11 +47,34 @@
   .opt.on{border:2px solid var(--brand);padding:11px 13px}
   .opt .t{flex:1;min-width:0} .opt .r{font-size:13px;color:var(--muted);white-space:nowrap}
   .shop{border:1px solid var(--line);border-radius:10px;background:var(--field);overflow-x:auto}
-  .shop table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+  .shop table{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
   .shop th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;padding:9px 8px}
   .shop td{padding:6px 8px;border-top:1px solid #d5d9df}
   .shop input,.shop select{width:100%;border:1px solid transparent;background:transparent;border-radius:6px;padding:7px 6px;font-size:14px}
   .shop input:focus,.shop select:focus,.shop input:hover,.shop select:hover{border-color:var(--edge);background:#fff}
+  .irow{display:flex;gap:6px;align-items:center}
+  .irow input{flex:1;min-width:0}
+  .shop .lk{width:auto;display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:13px;padding:7px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--field);cursor:pointer;white-space:nowrap}
+  .shop .lk:hover{background:#fff} .shop .lk.on{background:#1f2328;color:#fff;border-color:#1f2328}
+  .prod{display:flex;gap:10px;align-items:center;margin:6px 0 2px 6px;font-size:12px;color:var(--muted);line-height:1.5}
+  .prod b{color:var(--ink);font-weight:500}
+  .thumb{position:relative;flex:0 0 auto;border-radius:8px;border:1px solid #d5d9df;background:#eef0f2;display:inline-flex;align-items:center;justify-content:center;overflow:hidden}
+  .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+  .cnt{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:6px;background:#e3e6ea;color:#3a4048;margin-right:6px}
+  .badge{display:inline-block;flex:0 0 auto;min-width:68px;text-align:center;font-size:12px;font-weight:700;padding:4px 6px;border-radius:6px;background:#e2e5e9;color:#3a4048}
+  .b-walmart{background:#dbe7f5;color:#0b3f7c} .b-amazon{background:#f1e2c6;color:#6b4105} .b-target{background:#f0d6d2;color:#7f1a10}
+  .pan{border:1px solid var(--edge);border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(31,35,40,.12);overflow:hidden;margin:2px 0 8px}
+  .pan .hd{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:13px;color:var(--muted)}
+  .pan .hd span{flex:1}
+  .opt2{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px;border:0;border-top:1px solid #dfe2e6;background:#fff;cursor:pointer;font-size:14px}
+  .opt2:hover,.opt2:focus-visible{background:#eef3f8}
+  .opt2 .t{flex:1;min-width:0} .opt2 .t b{display:block;font-weight:500;margin-bottom:3px}
+  .opt2 .tl{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+  .opt2 .badge,.opt2 .cheap{min-width:0;padding:2px 8px}
+  .opt2 .pr{text-align:right;min-width:76px} .opt2 .pr b{display:block;font-size:15px}
+  .cheap{flex:0 0 auto;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:#d3e6d8;color:#1d5a32}
+  .shop input[readonly]{color:var(--ink);cursor:default}
+  .shop input[readonly]:hover{border-color:transparent;background:transparent}
   .xbtn{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer;padding:2px 6px;border-radius:6px}
   .xbtn:hover{background:#dfe2e6}
   .dash{font-weight:600;padding:9px 14px;border-radius:8px;border:1px dashed #8b929b;background:transparent;cursor:pointer;font-size:14px}
@@ -89,6 +112,15 @@
     aside .evcard{flex:0 0 230px}
     .panel{padding:20px 16px}
     .two{grid-template-columns:minmax(0,1fr)}
+    .shop table,.shop tbody,.shop tr,.shop td{display:block}
+    .shop table{min-width:0} .shop thead{display:none}
+    .shop tbody.item{border-top:1px solid #d5d9df} .shop tbody.item:first-of-type{border-top:0}
+    .shop tr.srow{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr) 34px;gap:6px 8px;padding:10px;align-items:end}
+    .shop tr.srow td{border:0;padding:0} .shop td.c-item{grid-column:1/-1}
+    .shop td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);margin:0 0 2px 6px}
+    .irow{flex-wrap:wrap} .irow input{flex-basis:100%}
+    .shop tr.ppan td{border:0;padding:0 10px 6px}
+    .opt2{gap:10px;padding:10px;align-items:flex-start} .opt2 .pr{min-width:0}
   }
 </style>
 </head>
@@ -263,11 +295,11 @@ function programForm(list){
       <div><label class="lbl" for="fGoals">Learning outcomes / goals</label><textarea class="in2" id="fGoals" placeholder="What residents get out of it">${esc(v.goals)}</textarea></div>
     </div></div>
     <div><p class="sec">3 · Shopping list</p>
-      <div class="shop"><table><thead><tr><th style="padding-left:14px">Item</th><th style="width:70px">Qty</th><th style="width:120px">Where</th><th style="width:110px">Est. cost</th><th style="width:40px"><span style="position:absolute;left:-9999px">Remove</span></th></tr></thead>
-        <tbody id="shopRows">${v.shopping.map(shopRow).join('')}</tbody></table></div>
+      <div class="shop"><table id="shopTable"><thead><tr><th style="padding-left:14px">Item</th><th style="width:70px">Qty</th><th style="width:120px">Where</th><th style="width:110px">Est. cost</th><th style="width:40px"><span style="position:absolute;left:-9999px">Remove</span></th></tr></thead>
+        ${v.shopping.map(shopRow).join('')}</table></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px">
         <button class="dash" id="addItem">+ Add item</button><span id="shopTotal" style="font-size:14px"></span></div>
-      <div class="sub" style="margin-top:6px">Est. cost is for the whole line (all of that item). Your ARD compares prices on the staff site.</div></div>
+      <div class="sub" style="margin-top:6px">${S.data.lookups ? 'Type an item and press <b>Look it up</b> to compare Walmart, Amazon and Target, or <b>Paste a link</b> if you already found it. Either one fills in the product and price. ' : ''}Est. cost is for the whole line (all of that item).</div></div>
     <div><p class="sec">4 · Collaborators</p><div id="collab" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
       ${isWing ? '<div class="sub" style="margin-top:8px">Pooling your wing social money with other CFs? Add them here: it becomes one group wing social.</div>' : ''}</div>
     <div><p class="sec">5 · Poster</p>
@@ -279,16 +311,39 @@ function programForm(list){
     <div class="send"><button class="btn primary" id="send">${e && e.program.sent ? 'Send changes' : 'Submit program form'}</button>
       <span class="sub">You can come back and edit it until the event.</span></div>`;
   $$('input[name=ev]').forEach(r => r.onchange = () => { saveDraft(); S.sel = r.value; S.posterFile = null; renderProgram(); });
-  // Shopping list rows
-  const shopBox = $('#shopRows');
+  // Shopping list rows (one <tbody> per item, with its lookup panel under it)
+  const table = $('#shopTable');
   const total = () => {
-    const sum = $$('#shopRows tr').reduce((a, tr) => a + numOf(tr.querySelector('[data-k=cost]').value), 0);
+    const sum = $$('#shopTable tbody.item').reduce((a, tb) => a + numOf(tb.querySelector('[data-k=cost]').value), 0);
     const budget = isWing ? wingBudgetFor(1 + collabNow().length) : e.budget;
     $('#shopTotal').innerHTML = `<b style="${budget && sum > budget ? 'color:#8f1d12' : ''}">${money(sum)}</b> <span class="sub">of ${money(budget).replace('.00', '')} budget${budget && sum > budget ? ' (over)' : ''}</span>`;
   };
-  shopBox.oninput = total;
-  shopBox.onclick = ev => { const x = ev.target.closest('[data-rm]'); if(!x) return; x.closest('tr').remove(); if(!shopBox.children.length) shopBox.insertAdjacentHTML('beforeend', shopRow({ item:'', qty:1, where:'Walmart', cost:'' })); total(); };
-  $('#addItem').onclick = () => { shopBox.insertAdjacentHTML('beforeend', shopRow({ item:'', qty:1, where:'Walmart', cost:'' })); shopBox.lastElementChild.querySelector('input').focus(); total(); };
+  const blank = () => shopRow({ item:'', qty:1, where:'Walmart', cost:'' });
+  table.oninput = ev => {
+    const tb = ev.target.closest('tbody.item');
+    if(tb && ev.target.dataset.k === 'qty'){ const p = productOf(tb); if(p && p.price) tb.querySelector('[data-k=cost]').value = money(p.price * qtyOf(tb)); }
+    total();
+  };
+  table.onclick = ev => {
+    const b = ev.target.closest('button'); if(!b) return;
+    const tb = b.closest('tbody.item'); if(!tb) return;
+    if(b.dataset.rm != null){ tb.remove(); if(!table.querySelector('tbody.item')) table.insertAdjacentHTML('beforeend', blank()); total(); }
+    else if(b.dataset.look != null) openLook(tb);
+    else if(b.dataset.link != null) openLink(tb);
+    else if(b.dataset.close != null) closePanel(tb);
+    else if(b.dataset.pick != null){ setProduct(tb, (tb._results || [])[Number(b.dataset.pick)]); total(); }
+    else if(b.dataset.use != null){ setProduct(tb, tb._linkProd); total(); }
+    else if(b.dataset.unpick != null){ setProduct(tb, null); total(); }
+    else if(b.dataset.read != null) readLink(tb);
+  };
+  table.onkeydown = ev => {
+    if(ev.key !== 'Enter') return;
+    const tb = ev.target.closest('tbody.item'); if(!tb) return;
+    if(ev.target.dataset.k === 'item' && S.data.lookups){ ev.preventDefault(); openLook(tb); }
+    if(ev.target.dataset.k === 'url'){ ev.preventDefault(); readLink(tb); }
+  };
+  table.onpaste = ev => { if(ev.target.dataset.k === 'url'){ const tb = ev.target.closest('tbody.item'); setTimeout(() => readLink(tb), 0); } };
+  $('#addItem').onclick = () => { table.insertAdjacentHTML('beforeend', blank()); table.querySelector('tbody.item:last-of-type [data-k=item]').focus(); total(); };
   // Collaborators
   let collab = v.collaborators.slice();
   const collabNow = () => collab;
@@ -313,20 +368,102 @@ function programForm(list){
   showFile();
   $('#send').onclick = () => sendProgram(e, isWing);
 }
+const ICON_SEARCH = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+const ICON_LINK = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+const ICON_PIC = '<svg aria-hidden="true" width="50%" height="50%" viewBox="0 0 24 24" fill="none" stroke="#8b929b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-8 8"/></svg>';
+const STORE_NAMES = { walmart:'Walmart', amazon:'Amazon', target:'Target' };
+const storeLabel = st => STORE_NAMES[st] || String(st || 'Other');
+const badge = st => `<span class="badge ${STORE_NAMES[st] ? 'b-' + st : ''}">${esc(storeLabel(st))}</span>`;
+// The product photo, on a grey box that shows if the photo doesn't load.
+const thumb = (p, n) => `<span class="thumb" style="width:${n}px;height:${n}px">${ICON_PIC}${p && /^https:\/\//.test(p.img || '') ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+const countTag = p => `<span class="cnt">${esc(p.size || 'count not listed')}</span>`;
+function productOf(tb){ try{ return JSON.parse(tb.dataset.product || 'null'); }catch(e){ return null; } }
+function qtyOf(tb){ return Math.max(1, Math.round(Number(tb.querySelector('[data-k=qty]').value) || 1)); }
+function prodLine(p){
+  return `<div class="prod">${thumb(p, 40)}<span>${countTag(p)}<b>${esc(p.title)}</b>${p.price ? ` · ${money(p.price)} each` : ''}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">View ↗</a>` : ''}
+    · <button class="linkish" data-unpick>Remove product</button></span></div>`;
+}
 function shopRow(it){
+  const p = it.product && it.product.title ? it.product : null;
   const where = it.where && !STORES.includes(it.where) ? [it.where, ...STORES] : STORES;
-  return `<tr><td style="padding-left:8px"><input data-k="item" value="${esc(it.item)}" placeholder="Item" aria-label="Item"></td>
-    <td><input data-k="qty" type="number" min="1" value="${esc(it.qty || 1)}" aria-label="Quantity"></td>
-    <td><select data-k="where" aria-label="Where to buy it"><option value="">—</option>${where.map(s => `<option ${s === it.where ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td>
-    <td><input data-k="cost" inputmode="decimal" value="${esc(it.cost === '' || it.cost == null ? '' : '$' + numOf(it.cost).toFixed(2))}" placeholder="$0.00" aria-label="Estimated cost"></td>
-    <td><button class="xbtn" data-rm aria-label="Remove item">×</button></td></tr>`;
+  const look = S.data && S.data.lookups;
+  return `<tbody class="item" data-product="${esc(p ? JSON.stringify(p) : '')}"><tr class="srow">
+    <td class="c-item" style="padding-left:8px"><div class="irow"><input data-k="item" value="${esc(it.item)}" placeholder="Item" aria-label="Item">
+      ${look ? `<button class="lk" data-look type="button">${ICON_SEARCH}Look it up</button><button class="lk" data-link type="button">${ICON_LINK}Paste a link</button>` : ''}</div>
+      <div class="pline">${p ? prodLine(p) : ''}</div></td>
+    <td data-l="Qty"><input data-k="qty" type="number" min="1" value="${esc(it.qty || 1)}" aria-label="Quantity"></td>
+    <td data-l="Where"><select data-k="where" aria-label="Where to buy it"><option value="">—</option>${where.map(s => `<option ${s === it.where ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td>
+    <td data-l="Est. cost"><input data-k="cost" inputmode="decimal" value="${esc(it.cost === '' || it.cost == null ? '' : '$' + numOf(it.cost).toFixed(2))}" placeholder="$0.00" aria-label="Estimated cost"${p && p.price ? ' readonly title="Worked out from the product\'s price"' : ''}></td>
+    <td><button class="xbtn" data-rm aria-label="Remove item">×</button></td></tr></tbody>`;
+}
+function panelOf(tb){ return tb.querySelector('tr.ppan'); }
+function showPanel(tb, html, mode){
+  let pr = panelOf(tb);
+  if(!pr){ tb.insertAdjacentHTML('beforeend', '<tr class="ppan"><td colspan="5"></td></tr>'); pr = panelOf(tb); }
+  pr.firstChild.innerHTML = `<div class="pan">${html}</div>`;
+  tb.querySelectorAll('.lk').forEach(b => b.classList.toggle('on', (mode === 'look' && b.dataset.look != null) || (mode === 'link' && b.dataset.link != null)));
+  tb._mode = mode;
+}
+function closePanel(tb){ const pr = panelOf(tb); if(pr) pr.remove(); tb.querySelectorAll('.lk').forEach(b => b.classList.remove('on')); tb._mode = ''; }
+const closeBtn = '<button class="xbtn" data-close type="button" aria-label="Close">×</button>';
+async function openLook(tb){
+  const q = tb.querySelector('[data-k=item]').value.trim();
+  if(q.length < 2){ toast('Type the item first, like "oreos".', true); tb.querySelector('[data-k=item]').focus(); return; }
+  showPanel(tb, `<div class="hd"><span><span class="spin"></span> Looking up “${esc(q)}” at Walmart, Amazon and Target…</span>${closeBtn}</div>`, 'look');
+  try{
+    const r = await api('cfLookup', { q });
+    if(tb._mode !== 'look') return;
+    tb._results = r.results || [];
+    if(!tb._results.length){ showPanel(tb, `<div class="hd"><span>No matches for “${esc(q)}”. Try other words, paste a link, or type the price yourself.</span>${closeBtn}</div>`, 'look'); return; }
+    showPanel(tb, `<div class="hd"><span>Results for <b style="color:var(--ink)">“${esc(q)}”</b> at Walmart, Amazon and Target, cheapest first</span>${closeBtn}</div>` +
+      tb._results.map((p, i) => `<button class="opt2" data-pick="${i}" type="button">${thumb(p, 48)}
+        <span class="t"><span class="tl">${badge(p.store)}${i === 0 ? '<span class="cheap">Cheapest</span>' : ''}</span><b>${esc(p.title)}</b>${countTag(p)}</span>
+        <span class="pr"><b>${money(p.price)}</b><span class="sub">${esc(p.unit || '')}</span></span></button>`).join(''), 'look');
+    const first = tb.querySelector('.opt2'); if(first) first.focus({ preventScroll:true });
+  }catch(err){ if(tb._mode === 'look') showPanel(tb, `<div class="hd"><span style="color:#8f1d12">${esc(err.message)}</span>${closeBtn}</div>`, 'look'); }
+}
+function openLink(tb){
+  showPanel(tb, `<div class="hd"><span>Paste the product's link from any store</span>${closeBtn}</div>
+    <div style="display:flex;gap:8px;padding:0 14px 12px;flex-wrap:wrap"><input data-k="url" type="url" class="in2" style="flex:1 1 260px;padding:8px 10px" placeholder="https://www.amazon.com/…" aria-label="Product link">
+    <button class="btn" data-read type="button">Read link</button></div>`, 'link');
+  tb.querySelector('[data-k=url]').focus();
+}
+async function readLink(tb){
+  const inp = tb.querySelector('[data-k=url]'); if(!inp) return;
+  const url = inp.value.trim(); if(!url) return;
+  if(!/^https?:\/\//i.test(url)){ toast('Paste the whole link, starting with https://', true); return; }
+  const box = tb.querySelector('.pan'), was = box.querySelector('.res'); if(was) was.remove();
+  box.insertAdjacentHTML('beforeend', '<div class="res hd" style="border-top:1px solid #dfe2e6"><span><span class="spin"></span> Reading the link…</span></div>');
+  try{
+    const r = await api('cfLink', { url });
+    if(tb._mode !== 'link') return;
+    const p = tb._linkProd = r.product;
+    box.querySelector('.res').outerHTML = `<div class="res" style="display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid #dfe2e6;flex-wrap:wrap">${badge(p.store)}${thumb(p, 52)}
+      <span style="flex:1 1 220px;min-width:0"><b style="display:block;font-weight:600">${esc(p.title)}</b>${countTag(p)}<span class="sub">Read from your link${p.price ? '' : ' · no price on the page, so type it in'}</span></span>
+      ${p.price ? `<b style="font-size:15px">${money(p.price)}</b>` : ''}<button class="btn primary" style="font-size:14px;padding:9px 14px" data-use type="button">Use this</button></div>`;
+  }catch(err){ const res = box.querySelector('.res'); if(res) res.innerHTML = `<span style="color:#8f1d12">${esc(err.message)}</span>`; }
+}
+// Fills the row from a product: its photo, count and link under the item, the store, and the cost (price × qty).
+function setProduct(tb, p){
+  const cost = tb.querySelector('[data-k=cost]'), where = tb.querySelector('[data-k=where]'), item = tb.querySelector('[data-k=item]');
+  tb.dataset.product = p ? JSON.stringify(p) : '';
+  tb.querySelector('.pline').innerHTML = p ? prodLine(p) : '';
+  if(p){
+    const name = storeLabel(p.store);
+    if(![...where.options].some(o => o.value === name)) where.insertAdjacentHTML('beforeend', `<option>${esc(name)}</option>`);
+    where.value = name;
+    if(!item.value.trim()) item.value = p.title.split(/[,(|]/)[0].split(/\s+/).slice(0, 6).join(' ').replace(/[\s;:-]+$/, '');
+    if(p.price){ cost.value = money(p.price * qtyOf(tb)); cost.readOnly = true; cost.title = 'Worked out from the product\'s price'; }
+    else { cost.readOnly = false; cost.title = ''; cost.focus(); }
+    closePanel(tb);
+  } else { cost.readOnly = false; cost.title = ''; }
 }
 function readProgram(){
   if(!$('#fTitle')) return null;
   return { title:$('#fTitle').value, time:$('#fTime') ? $('#fTime').value : '', location:$('#fLoc').value, description:$('#fDesc').value, goals:$('#fGoals').value,
     wingDate:$('#fDate') ? $('#fDate').value : '', collaborators:S._collab ? S._collab() : [],
-    shopping:$$('#shopRows tr').map(tr => ({ item:tr.querySelector('[data-k=item]').value.trim(), qty:Number(tr.querySelector('[data-k=qty]').value) || 1,
-      where:tr.querySelector('[data-k=where]').value, cost:tr.querySelector('[data-k=cost]').value.trim() })) };
+    shopping:$$('#shopTable tbody.item').map(tb => ({ item:tb.querySelector('[data-k=item]').value.trim(), qty:qtyOf(tb),
+      where:tb.querySelector('[data-k=where]').value, cost:tb.querySelector('[data-k=cost]').value.trim(), product:productOf(tb) })) };
 }
 function readAsBase64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(new Error('Could not read the poster file')); r.readAsDataURL(blob); }); }
 async function sendProgram(e, isWing){
@@ -334,7 +471,7 @@ async function sendProgram(e, isWing){
   const v = readProgram();
   if(isWing && !v.wingDate){ toast('Pick the date of your wing social.', true); $('#fDate').focus(); return; }
   if(!v.title.trim()){ toast('Give your program a title.', true); $('#fTitle').focus(); return; }
-  const form = { ...v, shopping:v.shopping.filter(it => it.item), kind: isWing ? 'wing' : e.type, eventId: e ? e.id : '' };
+  const form = { ...v, shopping:v.shopping.filter(it => it.item || it.product), kind: isWing ? 'wing' : e.type, eventId: e ? e.id : '' };
   const btn = $('#send'); S.busy = true; btn.disabled = true;
   btn.innerHTML = `<span class="spin"></span> ${S.posterFile ? 'Sending (the poster can take a few seconds)…' : 'Sending…'}`;
   try{
@@ -442,7 +579,7 @@ function demoState(){
   if(d) return d;
   const t = todayStr(), mk = (id, type, off, cfs, extra = {}) => ({ id, type, kind:KINDS[type], title:'', date:addDays(t, off), time:type === 'mnd' ? '7:30 PM' : '8:00 PM', quarterId:'demo-q', cfs,
     budget:type === 'mnd' ? 130 : type === 'ww' ? 80 : 50 * cfs.length, poster:false, checkins:0, program:{ sent:false, by:'', at:'', fields:null, shopping:null }, post:[], postMine:[], ...extra });
-  d = { today:t, hallName:HALL_NAME, quarter:{ id:'demo-q', name:'This quarter', start:addDays(t, -30), end:addDays(t, 50) }, cfs:['Anjie', 'Emerson', 'Claire', 'Colin', 'Mia', 'Kenna'],
+  d = { today:t, hallName:HALL_NAME, lookups:true, quarter:{ id:'demo-q', name:'This quarter', start:addDays(t, -30), end:addDays(t, 50) }, cfs:['Anjie', 'Emerson', 'Claire', 'Colin', 'Mia', 'Kenna'],
     wingBudget:50, pillars:['Community', 'Social', 'Wellness'],
     events:[
       mk('d-mnd1', 'mnd', -4, ['Anjie', 'Emerson'], { title:'Sundae Bar', checkins:31, poster:true, program:{ sent:true, by:'Anjie (CF site)', at:'', fields:{ title:'Sundae Bar', time:'7:30 PM', location:'Lounge', description:'Make-your-own sundaes.', goals:'Meet your floor.', collaborators:['Emerson'] },
@@ -457,7 +594,7 @@ function demoState(){
 function demoApi(action, p){
   const d = demoState();
   const wait = v => new Promise(r => setTimeout(() => r({ ok:true, ...v }), 350));
-  if(action === 'cfLoad'){ d.today = todayStr(); return wait(JSON.parse(JSON.stringify(d))); }
+  if(action === 'cfLoad'){ d.today = todayStr(); d.lookups = true; return wait(JSON.parse(JSON.stringify(d))); }
   if(action === 'cfProgram'){
     const f = p.form; let e = d.events.find(x => x.id === f.eventId);
     if(f.kind === 'wing' && !e){ const team = [p.by, ...f.collaborators];
@@ -467,6 +604,16 @@ function demoApi(action, p){
     e.program = { sent:true, by:p.by + ' (CF site)', at:'just now', fields:{ title:f.title, time:f.time, location:f.location, description:f.description, goals:f.goals, collaborators:f.collaborators }, shopping:f.shopping };
     if(p.poster) e.poster = true;
     LS.set('cf_demo', d); return wait({ eventId:e.id });
+  }
+  if(action === 'cfLookup'){
+    const q = String(p.q || '').trim(), Q = q.replace(/\b\w/g, c => c.toUpperCase());
+    const mk = (store, title, price) => ({ store, title, price, url:'https://www.' + store + '.com/', img:'', size: (title.match(/(\d+(?:\.\d+)?) ?oz/) ? '1 pack · ' + title.match(/(\d+(?:\.\d+)?) ?oz/)[1] + ' oz' : /(\d+) count/.test(title) ? title.match(/(\d+) count/)[1] + ' count' : ''), unit:'' });
+    return wait({ q, results:[mk('walmart', 'Great Value ' + Q + ', 25.5 oz', 3.98), mk('walmart', Q + ', Family Size, 18.12 oz', 4.48), mk('target', Q + ' Family Size - 18.12 oz', 4.79), mk('amazon', Q + ', Party Size, 24 count', 6.98)] });
+  }
+  if(action === 'cfLink'){
+    const host = (String(p.url).match(/^https?:\/\/(?:www\.)?([^\/?#]+)/i) || [])[1] || 'store';
+    const store = /amazon/.test(host) ? 'amazon' : /walmart/.test(host) ? 'walmart' : /target/.test(host) ? 'target' : host;
+    return wait({ product:{ store, title:'Sample product from your link, 36 count', price:12.99, url:p.url, img:'', size:'36 count', unit:'$0.36 each' } });
   }
   if(action === 'cfPost'){
     const e = d.events.find(x => x.id === p.form.eventId);

@@ -288,6 +288,9 @@
   .thisweek{background:var(--brand)} .ev.now{border-color:var(--brand);box-shadow:0 0 0 2px #e8cdd1}
   .nowbar .dot{box-shadow:0 0 0 4px #e8cdd1}
   .store.walmart{background:#d6e3f2;color:#0b5cad} .store.amazon{background:var(--warn-bg);color:var(--warn)}
+  .store.target{background:#f0d6d2;color:#7f1a10} .store{background:#e2e5e9;color:#3a4048}
+  .cfpick{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;background:#d3e6d8;color:#1d5a32;margin-right:6px;vertical-align:1px}
+  .pthumb{float:left;width:44px;height:44px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;margin:0 10px 4px 0}
   .ev.flash{outline-color:#f0b429}
   /* Schedule as a timeline: dates down a line on the left, wing checklist as a strip of names on top */
   .schedgrid{grid-template-columns:1fr!important}
@@ -1128,6 +1131,17 @@ function parseItem(raw){
 // One event's shopping list: the form's shopping list answer plus any other answer that's a supplies list.
 function shopItems(e){
   const r = ((FORMS[e.id]||{}).responses||[])[0]; if(!r) return [];
+  // From the CF site: the list as the CF typed it, with any product they picked from a lookup or a pasted link.
+  if(Array.isArray(r.items)){
+    const seen = new Set(), out = [];
+    r.items.forEach(x => {
+      const name = String(x.item || '').trim(); if(!name) return;
+      const q = normItem(name); if(!q || seen.has(q)) return; seen.add(q);
+      const qty = Math.max(1, Math.round(Number(x.qty) || 1)), cf = x.product && x.product.title && x.product.url ? x.product : null;
+      out.push({ raw: name + (qty > 1 ? ' x' + qty : ''), name, q, qty, est: Number(x.cost) || null, cf, key: e.id + '|' + q });
+    });
+    return out;
+  }
   const lines = [].concat((r.fields||{}).shopping || []);
   (r.answers||[]).forEach(([q, a]) => { if(/suppl|shopping|grocer|items?\b|material|need/i.test(q)) lines.push(...[].concat(a)); });
   const seen = new Set(), out = [];
@@ -1136,16 +1150,17 @@ function shopItems(e){
 }
 function shopState(it){ return (S.shopping.picks||{})[it.key] || {}; }
 function shopPrices(it){ return (S.shopping.prices||{})[it.q] || null; }
-function shopOptions(it){ const p = shopPrices(it); return p ? [...(p.walmart||[]), ...(p.amazon||[])] : []; }
+function shopOptions(it){ const p = shopPrices(it); const o = p ? [...(p.walmart||[]), ...(p.amazon||[]), ...(p.target||[])] : []; return it.cf && !o.some(x => x.url === it.cf.url) ? [it.cf, ...o] : o; }
 function shopPick(it){
   const st = shopState(it); if(st.pick && st.pick.url) return st.pick;
+  if(it.cf && it.cf.price) return it.cf;   // the product the CF picked on the CF site
   const p = shopPrices(it); if(!p) return null;
   const w = (p.walmart||[])[0], a = (p.amazon||[])[0];
   return w && a ? (w.price <= a.price ? w : a) : (w || a || null);
 }
 function shopBuy(it){ const b = shopState(it).buy; return b != null ? b : (it.qty <= 12 ? it.qty : 1); }
 const money = n => '$' + (Math.round(n*100)/100).toFixed(2);
-const storeName = s => s === 'walmart' ? 'Walmart' : 'Amazon';
+const storeName = s => ({ walmart:'Walmart', amazon:'Amazon', target:'Target' })[s] || String(s || 'Other');
 function searchLinks(it){
   const q = encodeURIComponent(it.name);
   return `<a href="https://www.walmart.com/search?q=${q}&sort=price_low" target="_blank" rel="noopener">Walmart</a> · <a href="https://www.amazon.com/s?k=${q}&s=price-asc-rank" target="_blank" rel="noopener">Amazon</a>`;
@@ -1164,7 +1179,7 @@ function renderShopping(){
   const noForm = evs.filter(e => !((FORMS[e.id]||{}).responses||[]).length);
   const noList = evs.filter(e => ((FORMS[e.id]||{}).responses||[]).length && !shopItems(e).length);
   const fresh = p => p && p.at && Date.now() - Date.parse(p.at) < 7*86400000 && !p.error;
-  const need = [...new Set(visible.flatMap(x => x.items).filter(it => !fresh(shopPrices(it))).map(it => it.q))];
+  const need = [...new Set(visible.flatMap(x => x.items).filter(it => !it.cf && !fresh(shopPrices(it))).map(it => it.q))];
   const oldScript = !S.demo && (S.backend || 0) < 3;
   const hasKey = !oldScript && !!S.settings.serpKeyEnd;
   const quota = S.priceQuota;
@@ -1178,10 +1193,12 @@ function renderShopping(){
       const w = p && (p.walmart||[])[0], a = p && (p.amazon||[])[0];
       const cmp = [w, a].filter(Boolean).map(x => `<span class="${pick && x.url === pick.url ? 'cheap' : ''}">${storeName(x.store)} ${money(x.price)}</span>`).join(' · ');
       const opts = shopOptions(it);
-      const sel = opts.length > 1 ? `<select data-pick="${esc(it.key)}"><option value="">${st.pick ? 'Go back to the cheapest' : 'Pick a different product…'}</option>${opts.map((o, i) => `<option value="${i}" ${pick && o.url === pick.url && st.pick ? 'selected' : ''}>${storeName(o.store)} ${money(o.price)} · ${esc(o.title.slice(0, 70))}</option>`).join('')}</select>` : '';
+      const sel = opts.length > 1 ? `<select data-pick="${esc(it.key)}"><option value="">${st.pick ? (it.cf ? 'Go back to the CF\'s pick' : 'Go back to the cheapest') : 'Pick a different product…'}</option>${opts.map((o, i) => `<option value="${i}" ${pick && o.url === pick.url && st.pick ? 'selected' : ''}>${storeName(o.store)} ${money(o.price)} · ${esc(o.title.slice(0, 70))}</option>`).join('')}</select>` : '';
       let pickCell;
-      if(pick) pickCell = `<div><span class="store ${pick.store}">${storeName(pick.store)}</span><b>${money(pick.price)}</b>${buy !== 1 ? ` <span class="vs">× ${buy} = ${money(pick.price*buy)}</span>` : ''} <a class="btn small" href="${esc(pick.url)}" target="_blank" rel="noopener">Order ↗</a></div>
-        <a class="ptitle" href="${esc(pick.url)}" target="_blank" rel="noopener">${esc(pick.title)}</a>${cmp ? `<div class="vs">${cmp}</div>` : ''}${sel}`;
+      const cfTag = pick && it.cf && pick.url === it.cf.url ? `<span class="cfpick">Picked by the CF</span>` : '';
+      const pic = pick && /^https:\/\//.test(pick.img || '') ? `<img class="pthumb" src="${esc(pick.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+      if(pick) pickCell = `${pic}<div><span class="store ${esc(pick.store)}">${esc(storeName(pick.store))}</span>${cfTag}<b>${money(pick.price)}</b>${buy !== 1 ? ` <span class="vs">× ${buy} = ${money(pick.price*buy)}</span>` : ''} <a class="btn small" href="${esc(pick.url)}" target="_blank" rel="noopener">Order ↗</a></div>
+        <a class="ptitle" href="${esc(pick.url)}" target="_blank" rel="noopener">${esc(pick.title)}</a>${pick.size ? `<div class="vs"><b>${esc(pick.size)}</b>${pick.unit ? ' · ' + esc(pick.unit) : ''}</div>` : ''}${cmp ? `<div class="vs">${cmp}</div>` : ''}${sel}`;
       else if(p && p.error) pickCell = `<div class="vs">Couldn't look this up (${esc(p.error)}).</div><div class="vs">Search: ${searchLinks(it)}</div>`;
       else if(p) pickCell = `<div class="vs">No match on Walmart or Amazon. Search: ${searchLinks(it)}</div>`;
       else pickCell = `<div class="vs">Not looked up yet${hasKey ? ` · <a href="#" data-find="${esc(it.q)}">Look up now</a>` : ''}</div><div class="vs">Search: ${searchLinks(it)}</div>`;
@@ -1226,7 +1243,7 @@ function renderShopping(){
   body.querySelectorAll('[data-pick]').forEach(sl => sl.onchange = () => {
     const it = withItems.flatMap(x => x.items).find(x => x.key === sl.dataset.pick);
     const o = sl.value === '' ? null : shopOptions(it)[Number(sl.value)];
-    saveShop(sl.dataset.pick, { pick: o ? { store:o.store, title:o.title, price:o.price, url:o.url } : null });
+    saveShop(sl.dataset.pick, { pick: o ? { store:o.store, title:o.title, price:o.price, url:o.url, img:o.img || '', size:o.size || '' } : null });
   });
   if(hasKey && !S.priceQuota && !S.quotaAsked && !S.demo){ S.quotaAsked = true; api('priceQuota').then(r => { S.priceQuota = r.quota || null; if(S.tab === 'shopping') renderWhenFree(renderShopping); }).catch(() => {}); }
 }
@@ -2218,9 +2235,11 @@ function renderSettings(){
     <div class="field"><label>Replies go to</label><input type="email" id="sReply" value="${esc(st.replyTo||'')}" placeholder="your @scu.edu email"><div class="hint">When a CF hits Reply, it goes here. A real school address also helps keep reminders out of spam.</div></div>
     <div class="field"><label>Email me when a poster comes in</label><input type="email" id="sNotify" value="${esc(st.notifyEmail||'')}" placeholder="optional, e.g. you@scu.edu"></div></div>
 
-  <div class="card section"><h2>Shopping prices</h2><p>The Shopping tab finds each item from the program form on Walmart and Amazon and links to the cheaper one. It uses <a href="https://serpapi.com/users/sign_up" target="_blank" rel="noopener">SerpApi</a>: the free plan has 250 searches a month, and each item uses 2 (one per store). An item's prices are kept for a week, so they're only looked up again after that.</p>
+  <div class="card section"><h2>Shopping prices</h2><p>The Shopping tab finds each item from the program form on Walmart and Amazon and links to the cheaper one. It uses <a href="https://serpapi.com/users/sign_up" target="_blank" rel="noopener">SerpApi</a>: the free plan has 250 searches a month, and each item uses 2 (one per store). An item's prices are kept for a week, so they're only looked up again after that. CFs can also look items up on the CF site: each "Look it up" uses up to 3 searches (Walmart, Amazon and Target) and each pasted Amazon, Walmart or Target link uses 1. Items a CF picked a product for don't need looking up here.</p>
     <div class="field"><label>SerpApi API key</label><input type="password" id="sSerpKey" autocomplete="off" value="" placeholder="${st.serpKeyEnd ? 'Saved (ends in …' + esc(st.serpKeyEnd) + '). Paste a new key to replace it.' : 'Paste your key from serpapi.com → Dashboard → Your Private API Key'}">
       <div class="hint">Kept in your Google Sheet only. It's never sent back to this page.${st.serpKeyEnd ? ' <a href="#" id="rmSerpKey">Remove the key</a>' : ''}</div></div>
+    <div class="field"><label>Price lookups the CF site can do per day</label><input type="number" min="0" max="200" id="sCfLook" value="${esc(st.cfLookupsPerDay||'')}" placeholder="15" style="max-width:120px">
+      <div class="hint">15 unless you change it. The CF site needs no code, so this keeps anyone with its link from using up your searches. It also stops when fewer than 40 searches are left this month, so the Shopping tab always has some. 0 turns CF lookups off.</div></div>
     <div class="field"><label>Walmart store (for the printable in-store list)</label><input type="text" id="sWalmart" value="${esc(st.walmartStore||'')}" placeholder="e.g. https://www.walmart.com/store/2280-mountain-view-ca">
       <div class="hint">Find your store at <a href="https://www.walmart.com/store-finder" target="_blank" rel="noopener">walmart.com/store-finder</a>, open its page, and paste the link (or just the store number). Walmart prices are then that store's prices, and the printed list shows each item's aisle there. Each Walmart item's aisle uses 1 search the first time.</div></div></div>
 
@@ -2325,6 +2344,7 @@ function renderSettings(){
       notifyEmail:$('#sNotify').value.trim(), hallName:$('#sHall').value.trim() || CONFIG.HALL_NAME, wingBudget:$('#sWing').value.replace(/[^0-9.]/g, '') };
     const serpKey = $('#sSerpKey').value.trim();
     settings.walmartStore = $('#sWalmart').value.trim();
+    settings.cfLookupsPerDay = $('#sCfLook').value.trim() === '' ? '' : String(Math.max(0, Math.min(200, Math.round(Number($('#sCfLook').value) || 0))));
     if(settings.walmartStore && !walmartStoreNum(settings.walmartStore)) { toast('That Walmart store link doesn\'t have a store number in it. Open your store\'s page on walmart.com and copy that link.', true); return; }
     if(serpKey) settings.serpApiKey = serpKey;
     await guarded(e.currentTarget, async () => {
