@@ -1067,7 +1067,11 @@ function applyLoad(d){
   S.events.forEach(e => { if(e.type === 'wing' && !e.week){ const q = S.quarters.find(x => x.id === e.quarterId); const w = q && isDate(e.date) ? weekOf(q, e.date) : 0; e.week = w > 0 ? w : 0; } });
   FORMS = S.forms;
   const fl = document.getElementById('formHdrLink');
-  if(fl){ const u = S.settings.formLink || ''; fl.style.display = /^https?:\/\//i.test(u) ? '' : 'none'; if(u) fl.href = u; }
+  if(fl){ fl.textContent = 'CF site ↗'; fl.href = cfSiteUrl(); fl.style.display = ''; }
+  // Emails (approvals, reminders) link CFs to the CF site: tell the backend its address once.
+  if(isAdmin() && !S.demo && !S._cfSaved && /^https:\/\//.test(cfSiteUrl()) && S.settings.cfSiteUrl !== cfSiteUrl()){
+    S._cfSaved = true; api('saveSettings', { settings:{ cfSiteUrl: cfSiteUrl() } }).then(() => { S.settings.cfSiteUrl = cfSiteUrl(); }).catch(() => { S._cfSaved = false; });
+  }
   if(!S.quarters.find(q=>q.id===S.quarterId)) S.quarterId = pickCurrentQuarter(S.quarters);
 }
 function jumpToTarget(){
@@ -2065,7 +2069,7 @@ async function makePdf(events){
 function remindMissing(all){
   const ids = all.filter(e => !(posterDone(e) && formDone(e)) && e.date >= todayStr()).map(e => e.id);
   if(!ids.length) return toast('Nothing missing for upcoming events');
-  openModal({ title:'Email reminders', body:`<p>This emails the assigned CFs for <b>${ids.length} upcoming event${ids.length===1?'':'s'}</b> that are missing a poster or program form. Each email says what's still needed${S.settings.formLink ? ' and links to the form' : ''}.</p>
+  openModal({ title:'Email reminders', body:`<p>This emails the assigned CFs for <b>${ids.length} upcoming event${ids.length===1?'':'s'}</b> that are missing a poster or program form. Each email says what's still needed and links to the CF site.</p>
     ${ids.map(id => { const e = S.events.find(x=>x.id===id); return `<div style="font-size:13px">• ${fmtDate(e.date)} – ${esc(eventName(e))}: ${e.cfs.map(n => cfEmail(n) ? esc(n) : `<span style="color:#a15c00">${esc(n)} (no email)</span>`).join(', ') || '<i>no CFs</i>'}</div>`; }).join('')}
     <p class="muted" style="font-size:13px">Automatic reminders also go out on their own ${esc(S.settings.reminderDays||'7,3,1')} days before each event once the daily reminder is turned on (see Settings).</p>`,
     ok:'Send emails', onOk: () => remind(ids) });
@@ -2296,7 +2300,7 @@ function renderSettings(){
 
   <div class="card section" id="cfCard"><h2>CF site</h2>
     <div class="linkrow"><a class="btn small primary" href="${esc(cfSiteUrl())}" target="_blank" rel="noopener">Open the CF site ↗</a><button class="btn small" id="copyCf">Copy link</button>
-      ${st.formLink === cfSiteUrl() ? '' : '<button class="btn small" id="useCf" title="Reminder emails link CFs to this">Use it in reminder emails</button>'}</div>
+</div>
     <p>CFs send the program form (with their poster) and the post-program form on the CF site, so you don't need Google Forms. What they send shows on the Schedule, Shopping and Results tabs. Anyone with the link can open it, no code needed (the attendance page keeps its code).</p>
     ${!S.demo && (S.backend||0) < 9 ? '<div class="msg bad">The Apps Script is running older code, so the CF site can\'t save forms yet. Paste in the newest Code.gs and deploy a new version.</div>' : ''}
     <div class="hint">The Google Form settings below still work if some CFs keep using the forms. Leave them blank if everyone uses the CF site.</div></div>
@@ -2306,7 +2310,7 @@ function renderSettings(){
       ${/^https?:\/\//i.test(st.formLink||'') ? `<a class="btn small primary" href="${esc(st.formLink)}" target="_blank" rel="noopener">Open the form ↗</a><button class="btn small" id="copyFormLink" title="${esc(st.formLink)}">Copy form link</button>` : ''}
       ${/^https?:\/\//i.test(st.formSheetUrl||'') ? `<a class="btn small" href="${esc(st.formSheetUrl)}" target="_blank" rel="noopener">Responses sheet ↗</a>` : ''}
     </div>` : ''}<p>The site reads the Google Form's responses sheet: it ticks "Program form", uses the poster the CF attaches (the form's file upload question) as the event's poster, uses the program title as the event's name, and shows the time, location, description, goals, shopping list and collaborators on each event. Responses are matched to events by the event the CF picks from the form's list (like "Wellness Wednesday Week 2 (Wed, Jan 13)"), or else by the program date. Change the link any time, for example to test with a different form first.</p>
-    <div class="field"><label>Form link for CFs (used in reminder emails, and old upload-page links go here)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
+    <div class="field"><label>Google Form link (only if some CFs still use the Google Form; emails always link to the CF site)</label><input type="url" id="sFormLink" value="${esc(st.formLink||'')}" placeholder="https://forms.gle/…"></div>
     <div class="field"><label>Responses sheet link</label><input type="url" id="sFormSheet" value="${esc(st.formSheetUrl||'')}" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…">
       <div class="hint">In the form: Responses → Link to Sheets, then copy that sheet's link here. The Google account that runs the Apps Script needs to be able to open it.</div></div>
     <button class="btn" id="checkForm">Check sheet and pick columns</button>
@@ -2367,8 +2371,6 @@ function renderSettings(){
   $('#copyCf').onclick = async () => { const u = cfSiteUrl();
     try{ await navigator.clipboard.writeText(u); }catch(err){ const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
     toast('Copied the CF site link'); };
-  if($('#useCf')) $('#useCf').onclick = async ev => { await guarded(ev.currentTarget, async () => {
-    await api('saveSettings', { settings:{ formLink: cfSiteUrl() } }); S.settings.formLink = cfSiteUrl(); toast('Reminder emails now link to the CF site'); renderSettings(); }); };
   if($('#copyFormLink')) $('#copyFormLink').onclick = async () => {
     const u = S.settings.formLink || '';
     try{ await navigator.clipboard.writeText(u); toast('Copied the form link'); }
