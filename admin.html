@@ -330,6 +330,36 @@
     .events{padding-left:0} .events::before,.events .ev::before{display:none}
     .events .ev{grid-template-columns:1fr 1fr} .events .ev .date{position:static;width:auto;text-align:left}
   }
+  /* Front desk tab */
+  .fdnav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .fdnav > div{display:flex;flex-direction:column;min-width:200px;text-align:center} .fdnav > div b{font-size:17px} .fdnav > div span{font-size:13px}
+  .fdgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:14px}
+  .fdcol{display:flex;flex-direction:column;gap:14px}
+  .fdgrid .card,.fdcol .card{margin:0}
+  #tabBody > .card.section{margin-bottom:14px}
+  .fdt td,.fdt th{vertical-align:middle} .fdt .num,.hm .num{text-align:right;white-space:nowrap} .fdt .barc{width:38%}
+  .muted.sm,.sm{font-size:12px}
+  .hbar{display:block;height:10px;border-radius:99px;background:var(--card2,#ece9e2);overflow:hidden} .hbar > span{display:block;height:100%;background:var(--brand);border-radius:99px}
+  .dif{font-size:12px;font-weight:600;color:var(--muted);margin-left:2px} .dif.up{color:var(--ok)} .dif.down{color:#b42318}
+  .vbars{display:flex;align-items:flex-end;gap:4px;padding-top:4px}
+  .vb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+  .vb .b{width:100%;max-width:44px;background:var(--brand);opacity:.55;border-radius:4px 4px 0 0;min-height:1px}
+  .vb.hi .b{opacity:1} .vb .n{font-size:11px;color:var(--muted);height:16px} .vb .l{font-size:11px;color:var(--muted);height:18px;padding-top:3px;white-space:nowrap}
+  .hmwrap{overflow-x:auto} .hm th.cur,.hm td.cur{background:var(--card2,#f4f1ea)}
+  .hc{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:600}
+  .fdreq{padding:16px 18px;margin-bottom:12px}
+  .fdreq-top{display:flex;gap:12px;align-items:flex-start} .fdreq-top .t{flex:1} .fdreq-top h3{margin:0 0 2px;font-size:18px} .fdreq-top .muted{font-size:13px}
+  .fdreq-list{list-style:none;margin:10px 0 12px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:14px}
+  .fdreq-list li{display:flex;gap:12px} .fdreq-list .w{color:var(--muted);font-size:13px;min-width:150px;white-space:nowrap}
+  .fdreq .fdacts{display:flex;gap:8px;flex-wrap:wrap}
+  .rv.info{background:#d6dde6;color:#2c3e57}
+  .fdlead{margin:0 0 12px;font-size:14px}
+  .fdfoot{font-size:12.5px;margin:4px 0 0}
+  .fdlogin{max-width:520px} .fdlogin form{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+  .fdlogin label:not(.chk){display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
+  .fdlogin input[type=text],.fdlogin input[type=password]{border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:15px;color:var(--ink)}
+  @media (max-width:1000px){ .fdgrid{grid-template-columns:minmax(0,1fr)} .fdreq-list li{flex-direction:column;gap:0} }
+  @media (max-width:700px){ .fdt .barc{display:none} }
 </style>
 </head>
 <body>
@@ -1118,12 +1148,14 @@ function render(){
   $('#quarterSel').onchange = e => { S.quarterId = e.target.value; LS.set('ep_quarter', S.quarterId); render(); };
   $('#quarterSel').style.display = '';
   // CFs and Quarters live inside Settings: the side menu shows Settings, and Settings has its own row of sub-tabs.
-  const subs = [['settings','Site'], ['cfs','CFs'], ['quarters','Quarters']];
+  const setSubs = [['settings','Site'], ['cfs','CFs'], ['quarters','Quarters']];
   const waiting = isAdmin() ? S.events.filter(e => reviewOf(e) && reviewOf(e).status === 'pending').length : 0;
-  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['approvals', `Approvals${waiting ? ` <span class="nbadge">${waiting}</span>` : ''}`], ['shopping','Shopping'], ['results','Results'], ['residents','Residents'], ['settings','Settings']] : [])];
-  const inSettings = subs.some(t => t[0] === S.tab);
-  if(!tabs.find(t=>t[0]===S.tab) && !(inSettings && isAdmin())) S.tab = 'schedule';
-  const menuOn = k => k === S.tab || (k === 'settings' && inSettings);
+  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['approvals', `Approvals${waiting ? ` <span class="nbadge">${waiting}</span>` : ''}`], ['shopping','Shopping'], ['results','Results'], ['residents','Residents'], ['fdreq', fdxTabLabel()], ['settings','Settings']] : [])];
+  // The Front desk tab has its own sub-tabs too: Requests, Weekly, Monthly.
+  const inSettings = setSubs.some(t => t[0] === S.tab), inFd = FD_SUBS.some(t => t[0] === S.tab);
+  const subs = inSettings ? setSubs : inFd ? FD_SUBS : null;
+  if(!tabs.find(t=>t[0]===S.tab) && !((inSettings || inFd) && isAdmin())) S.tab = 'schedule';
+  const menuOn = k => k === S.tab || (k === 'settings' && inSettings) || (k === 'fdreq' && inFd);
   $('#app').innerHTML = `
     ${S.demo ? `<div class="banner"><b>Demo mode.</b> Not connected to Google Sheets yet, so changes stay in this browser and no emails are sent. Connect it in <a href="#" data-tab="settings">Settings</a>.</div>` : ''}
     ${S.formError && isAdmin() ? `<div class="banner"><b>Couldn't read the form responses sheet:</b> ${esc(S.formError)} <a href="#" data-tab="settings">Check the link in Settings</a>.</div>` : ''}
@@ -1131,11 +1163,273 @@ function render(){
     ${posterSetupNote() && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${posterSetupNote()}</div>` : ''}
     <div class="layout">
       <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${menuOn(k)?'on':''}">${l}</button>`).join('')}</nav>
-      <div>${inSettings ? `<div class="subtabs">${subs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>` : ''}<div id="tabBody"></div></div>
+      <div>${subs ? `<div class="subtabs">${subs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>` : ''}<div id="tabBody"></div></div>
     </div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
   document.body.classList.toggle('wide', S.tab === 'schedule');
-  ({ schedule: renderSchedule, approvals: renderApprovals, shopping: renderShopping, results: renderResults, residents: renderResidents, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
+  ({ schedule: renderSchedule, approvals: renderApprovals, shopping: renderShopping, results: renderResults, residents: renderResidents, fdreq: renderFdReq, fdweek: renderFdWeek, fdmonth: renderFdMonth, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
+}
+
+// ---------- Front desk tab: resident requests + weekly and monthly checkout numbers ----------
+// Read from the front desk checkout site's Google Sheet script, with a front desk staff sign-in
+// (the same username and password as the front desk site; this browser stays signed in to both).
+const FRONT_DESK = {
+  api: "https://script.google.com/macros/s/AKfycbwQc1uccJGQw_qtjsI5S4EbqNprThLTlXyaThZkR6rAstKNVwJkPLvDFqIIZ-i_2Yys/exec",
+  key: "9wkvkWngEO7D1ztoMUAjGjLk",
+  page: "https://moyerseli.github.io/checkout/finn.html",
+};
+const FDX = { state: 'idle', err: '', items: [], cos: [], broken: [], reqs: [], overdueHours: 24, at: 0, busy: false, timer: null };
+const FD_SUBS = [['fdreq','Requests'], ['fdweek','Weekly'], ['fdmonth','Monthly']];
+const REQ_ST = { new: ['New','pending'], ordered: ['Getting it','info'], done: ['Got it','approved'], no: ['Not getting it','denied'] };
+function fdxToken(){ try { return sessionStorage.getItem('eqc-token') || localStorage.getItem('eqc-token') || ''; } catch(e){ return ''; } }
+function fdxSaveToken(t, keep){ try { sessionStorage.removeItem('eqc-token'); localStorage.removeItem('eqc-token'); if(t) (keep ? localStorage : sessionStorage).setItem('eqc-token', t); } catch(e){} }
+async function fdxCall(body){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+  let r;
+  try { r = await fetch(FRONT_DESK.api, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ key: FRONT_DESK.key, token: fdxToken(), ...body }), signal: ctl.signal }); }
+  catch(e){ throw { code:'network', message: "Couldn't reach the front desk's Google Sheet. Check the internet, or pause your ad blocker for this site." }; }
+  finally { clearTimeout(t); }
+  let j; try { j = await r.json(); } catch(e){ throw { code:'bad', message: 'The front desk script answered in an unexpected way.' }; }
+  if(!j.ok){ const err = String(j.error || ''); throw { code: err === 'login' ? 'login' : err === 'bad_key' ? 'bad_key' : 'server', message: err === 'bad_key' ? "This page's front desk key doesn't match the front desk script (FRONT_DESK.key near the end of the code)." : err }; }
+  return j;
+}
+function fdxIngest(docs){
+  const items = [], cos = [], broken = [], reqs = []; let oh = 24;
+  for(const d of docs || []){
+    const [col, id] = [d.path.slice(0, d.path.lastIndexOf('/')), d.path.split('/').pop()], x = d.data || {};
+    if(col === 'items' && x.name) items.push({ id, name: x.name, qty: x.qty || 1, category: x.category || '' });
+    else if(col === 'checkouts' && x.outAt) cos.push({ id, itemId: x.itemId || '', itemName: x.itemName || '', category: x.category || '', qty: Math.max(1, x.qty || 1), outAt: x.outAt, returnedAt: x.returnedAt || null, open: !!x.open, broken: !!x.broken, person: x.personKey || x.email || x.personName || '' });
+    else if(col === 'broken' && x.status !== 'undone') broken.push({ id, itemName: x.itemName || '', at: x.at || 0, status: x.status || '' });
+    else if(col === 'requests' && x.item) reqs.push({ id, ...x, status: x.status || 'new' });
+    else if(d.path === 'settings/main' && x.overdueHours) oh = Number(x.overdueHours) || 24;
+  }
+  Object.assign(FDX, { items, cos, broken, reqs, overdueHours: oh, at: Date.now() });
+}
+async function fdxLoad(){
+  if(!FRONT_DESK.api){ FDX.state = 'error'; FDX.err = 'No front desk script link is set (FRONT_DESK.api near the end of the code).'; return; }
+  if(!fdxToken()){ FDX.state = 'login'; return; }
+  if(FDX.busy) return; FDX.busy = true;
+  if(FDX.state !== 'ok') FDX.state = 'loading';
+  try { const j = await fdxCall({ op:'list', since:0 }); fdxIngest(j.docs); FDX.state = 'ok'; FDX.err = ''; }
+  catch(e){ if(e.code === 'login'){ fdxSaveToken(''); FDX.state = 'login'; } else if(FDX.state !== 'ok' || !FDX.at){ FDX.state = 'error'; FDX.err = e.message || 'Something went wrong.'; } else FDX.err = e.message || ''; }
+  finally { FDX.busy = false; }
+}
+async function fdxRefresh(){ await fdxLoad(); fdxBadge(); if(S.tab.startsWith('fd')) renderWhenFree(render); }
+function fdxBadge(){ const b = document.querySelector('nav.tabs [data-tab="fdreq"]'); if(b) b.innerHTML = fdxTabLabel(); }
+function fdxTabLabel(){ const n = reqGroups().filter(g => g.status === 'new').length; return `Front desk${n ? ` <span class="nbadge">${n}</span>` : ''}`; }
+function fdxStartAuto(){ clearInterval(FDX.timer); FDX.timer = setInterval(() => { if(!document.hidden && S.tab.startsWith('fd') && FDX.state === 'ok') fdxRefresh(); }, 60000); }
+
+// --- shared helpers
+const fdKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/(\w{3,})s\b/g, '$1').trim();
+const DAY = 864e5;   // DOW (Sun…Sat) is defined near the top
+function weekStart(d){ const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - x.getDay()); return x; }   // Sunday 12:00 AM
+const fdAddDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmtMD = d => d.toLocaleDateString('en-US', { month:'short', day:'numeric' });
+const fmtWMD = d => d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+const fmtWhen = t => new Date(t).toLocaleString('en-US', { weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+function cosIn(a, b){ const A = +a, B = +b; return FDX.cos.filter(c => c.outAt >= A && c.outAt < B); }
+function itemKeyOf(c){ return c.itemId || fdKey(c.itemName); }
+function itemCounts(list){
+  const m = new Map();
+  for(const c of list){ const k = itemKeyOf(c); const x = m.get(k) || { key:k, name: c.itemName, category: c.category, times:0, units:0 }; x.times++; x.units += c.qty; if(!x.category) x.category = c.category; m.set(k, x); }
+  const names = new Map(FDX.items.map(i => [i.id, i])); for(const x of m.values()){ const it = names.get(x.key); if(it){ x.name = it.name; x.category = it.category || x.category; } }
+  return [...m.values()].sort((a,b) => b.times - a.times || b.units - a.units || a.name.localeCompare(b.name));
+}
+const people = list => new Set(list.map(c => c.person).filter(Boolean)).size;
+const lateOf = list => list.filter(c => ((c.returnedAt || (c.open ? Date.now() : c.outAt)) - c.outAt) > FDX.overdueHours * 36e5).length;
+function hbar(v, max){ return `<span class="hbar"><span style="width:${max ? Math.max(2, Math.round(v / max * 100)) : 0}%"></span></span>`; }
+function diff(now, before){ const d = now - before; return d === 0 ? '<span class="dif">same</span>' : `<span class="dif ${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`; }
+function vbars(vals, labels, opts = {}){
+  const max = Math.max(1, ...vals), H = opts.h || 120;
+  return `<div class="vbars" style="height:${H + 38}px">${vals.map((v, i) => `<div class="vb${opts.hi === i ? ' hi' : ''}" title="${esc(labels[i])}: ${v}"><span class="n">${opts.every > 1 ? '' : (v || '')}</span><span class="b" style="height:${Math.round(v / max * H)}px"></span><span class="l">${opts.every > 1 && i % opts.every ? '' : esc(labels[i])}</span></div>`).join('')}</div>`;
+}
+
+// --- requests grouped by item
+function reqGroups(){
+  const g = new Map();
+  for(const r of FDX.reqs){
+    const k = fdKey(r.item); if(!k) continue;
+    const x = g.get(k) || { key:k, name:r.item, list:[], last:0 };
+    x.list.push(r); if((r.at || 0) >= x.last){ x.last = r.at || 0; x.name = r.item; }
+    g.set(k, x);
+  }
+  for(const x of g.values()){
+    x.list.sort((a,b) => (b.at || 0) - (a.at || 0));
+    x.status = x.list.some(r => r.status === 'new') ? 'new' : x.list[0].status;
+    x.wanted = x.list.filter(r => r.status === x.status || x.status !== 'new').reduce((n, r) => n + (Number(r.qty) || 1), 0);
+    x.owned = FDX.items.find(i => fdKey(i.name) === x.key) || null;
+  }
+  return [...g.values()].sort((a,b) => (a.status === 'new' ? 0 : 1) - (b.status === 'new' ? 0 : 1) || b.list.length - a.list.length || b.last - a.last);
+}
+async function setReqStatus(group, status){
+  const ids = group.list.filter(r => status === 'new' ? true : (group.status === 'new' ? r.status === 'new' : r.status === group.status)).map(r => r.id);
+  const before = new Map(FDX.reqs.map(r => [r.id, r.status]));
+  const at = Date.now();
+  FDX.reqs.forEach(r => { if(ids.includes(r.id)){ r.status = status; r.statusAt = at; } });
+  renderWhenFree(render);
+  try { await fdxCall({ op:'write', ops: ids.map(id => ({ op:'update', path:'requests/' + id, data:{ status, statusAt: at } })) }); toast(status === 'new' ? 'Moved back to New' : `Marked “${REQ_ST[status][0]}”`); }
+  catch(e){ FDX.reqs.forEach(r => { if(before.has(r.id)) r.status = before.get(r.id); }); renderWhenFree(render); toast(e.code === 'login' ? 'Your front desk sign-in ran out. Sign in again.' : "Couldn't save that: " + (e.message || ''), true); if(e.code === 'login'){ fdxSaveToken(''); FDX.state = 'login'; render(); } }
+}
+
+// --- page frame: sign-in, loading, errors
+function renderFdFrame(inner){
+  const body = $('#tabBody');
+  if(FDX.state === 'idle' || (FDX.state === 'loading' && !FDX.at)){
+    body.innerHTML = `<div class="card section"><p class="muted" style="margin:0">Loading the front desk’s numbers…</p></div>`;
+    if(FDX.state === 'idle') fdxRefresh();
+    return;
+  }
+  if(FDX.state === 'login'){
+    body.innerHTML = `<div class="card section fdlogin"><h2>Sign in with your front desk username</h2>
+      <p>These numbers come from the <a href="${esc(FRONT_DESK.page)}" target="_blank" rel="noopener">front desk checkout site</a>. Use the same username and password as there. Don’t have one? Add yourself to the <b>Staff</b> tab of the front desk’s Google Sheet.</p>
+      <form id="fdxForm" autocomplete="on">
+        <label>Username<input type="text" id="fdxUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>Password<input type="password" id="fdxPass" autocomplete="current-password" required></label>
+        <label class="chk"><input type="checkbox" id="fdxKeep"> Keep me signed in on this computer</label>
+        <div><button class="btn primary" type="submit" id="fdxGo">Sign in</button></div>
+        <div class="msg bad" id="fdxErr" hidden></div>
+      </form></div>`;
+    $('#fdxForm').onsubmit = async e => {
+      e.preventDefault(); const b = $('#fdxGo'), er = $('#fdxErr'); b.disabled = true; b.textContent = 'Signing in…'; er.hidden = true;
+      try {
+        const keep = $('#fdxKeep').checked, j = await fdxCall({ op:'login', username: $('#fdxUser').value.trim(), password: $('#fdxPass').value, keep, withData:true });
+        fdxSaveToken(j.token, keep);
+        if(Array.isArray(j.docs)){ fdxIngest(j.docs); FDX.state = 'ok'; } else { FDX.state = 'idle'; }
+        render(); fdxBadge();
+      } catch(x){ b.disabled = false; b.textContent = 'Sign in'; er.hidden = false; er.textContent = x.code === 'server' ? 'That username and password didn’t work. They’re the same as on the front desk site.' : (x.message || 'Couldn’t sign in.'); }
+    };
+    return;
+  }
+  if(FDX.state === 'error' && !FDX.at){
+    body.innerHTML = `<div class="card section"><div class="msg bad" style="margin:0 0 10px">${esc(FDX.err)}</div><button class="btn" id="fdxTry">Try again</button></div>`;
+    $('#fdxTry').onclick = () => { FDX.state = 'idle'; render(); };
+    return;
+  }
+  const upd = FDX.at ? new Date(FDX.at).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) : '';
+  body.innerHTML = inner() + `<p class="fdfoot muted">From the front desk site · updated ${esc(upd)}${FDX.err ? ` · <span style="color:#b42318">couldn’t refresh: ${esc(FDX.err)}</span>` : ''} · <a href="#" id="fdxRe">Refresh</a> · <a href="#" id="fdxOut">Sign out of the front desk</a></p>`;
+  $('#fdxRe').onclick = e => { e.preventDefault(); FDX.err = ''; fdxRefresh(); };
+  $('#fdxOut').onclick = e => { e.preventDefault(); if(!confirm('Sign out of the front desk? This also signs this computer out of the front desk checkout site.')) return; fdxSaveToken(''); Object.assign(FDX, { state:'login', items:[], cos:[], broken:[], reqs:[], at:0 }); render(); };
+  fdxStartAuto();
+}
+
+// --- Requests
+function renderFdReq(){
+  renderFdFrame(() => {
+    const gs = reqGroups(), f = S.fdReqFilter || 'open';
+    const cnt = { open: gs.filter(g => g.status === 'new' || g.status === 'ordered').length, new: gs.filter(g => g.status === 'new').length, done: gs.filter(g => g.status === 'done' || g.status === 'no').length, all: gs.length };
+    const show = gs.filter(g => f === 'all' ? true : f === 'open' ? (g.status === 'new' || g.status === 'ordered') : f === 'new' ? g.status === 'new' : (g.status === 'done' || g.status === 'no'));
+    const chip = (k, l) => `<button class="chip ${f === k ? 'on' : ''}" data-rf="${k}">${l} <span class="n">${cnt[k]}</span></button>`;
+    return `<div class="toolbar">${chip('new','New')}${chip('open','Still open')}${chip('done','Answered')}${chip('all','All')}</div>
+      <p class="muted fdlead">What residents asked the front desk for that it doesn’t have. The same item asked for more than once is grouped. Front desk staff see your answer when they log a new request.</p>
+      ${show.length ? show.map((g, gi) => {
+        const st = REQ_ST[g.status] || REQ_ST.new, gi2 = gs.indexOf(g);
+        return `<div class="card fdreq">
+          <div class="fdreq-top"><div class="t"><h3>${esc(g.name)}</h3>
+            <div class="muted">Asked ${g.list.length === 1 ? 'once' : g.list.length + ' times'} · ${g.wanted} wanted · last asked ${esc(fmtWMD(new Date(g.last)))}${g.owned ? ` · <b>the desk owns ${g.owned.qty}</b>` : ''}</div></div>
+            <span class="rv ${st[1]}">${st[0]}</span></div>
+          <ul class="fdreq-list">${g.list.slice(0, 6).map(r => `<li><span class="w">${esc(fmtWhen(r.at || 0))}</span><span>${r.personName ? `<b>${esc(r.personName)}</b>${r.room ? ', ' + esc(r.room) : ''}` : '<span class="muted">No name given</span>'}${(Number(r.qty) || 1) > 1 ? ` · wants ${Number(r.qty)}` : ''}${r.note ? ` · “${esc(r.note)}”` : ''}<span class="muted"> · logged by ${esc(r.loggedBy || r.onShift || 'front desk')}</span></span></li>`).join('')}${g.list.length > 6 ? `<li class="muted">…and ${g.list.length - 6} earlier</li>` : ''}</ul>
+          <div class="fdacts">${g.status === 'new' || g.status === 'ordered' ? `
+            ${g.status === 'new' ? `<button class="btn small" data-rq="${gi2}" data-to="ordered">We’ll get it</button>` : ''}
+            <button class="btn small primary" data-rq="${gi2}" data-to="done">Got it, it’s at the desk</button>
+            <button class="btn small ghost danger" data-rq="${gi2}" data-to="no">Not getting it</button>` : `<button class="btn small" data-rq="${gi2}" data-to="new">Reopen</button>`}</div>
+        </div>`; }).join('') : `<div class="card section"><p class="muted" style="margin:0">${f === 'new' || f === 'open' ? 'Nothing waiting. ' : ''}When a resident asks for something the desk doesn’t have, staff tap <b>Request something we don’t have</b> on the front desk site, and it shows up here.</p></div>`}`;
+  });
+  document.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { S.fdReqFilter = b.dataset.rf; render(); });
+  const gs = reqGroups(); document.querySelectorAll('[data-rq]').forEach(b => b.onclick = () => setReqStatus(gs[+b.dataset.rq], b.dataset.to));
+}
+
+// --- Weekly: Sunday 12:00 AM to the end of Saturday
+function renderFdWeek(){
+  renderFdFrame(() => {
+    const off = S.fdWeek || 0, start = fdAddDays(weekStart(new Date()), off * 7), end = fdAddDays(start, 7), prevS = fdAddDays(start, -7);
+    const list = cosIn(start, end), prev = cosIn(prevS, start), rows = itemCounts(list), prevM = new Map(itemCounts(prev).map(x => [x.key, x]));
+    // While this week is still going, compare with last week up to the same day and time, so a Sunday morning isn't "down 27".
+    const soFar = off === 0 ? cosIn(prevS, new Date(+prevS + (Date.now() - start))) : prev, vsWhat = off === 0 ? 'vs this time last week' : 'vs the week before';
+    const units = list.reduce((n, c) => n + c.qty, 0), pUnits = soFar.reduce((n, c) => n + c.qty, 0), max = rows.length ? rows[0].times : 0;
+    const days = DOW.map((_, i) => cosIn(fdAddDays(start, i), fdAddDays(start, i + 1)).length);
+    const todayI = off === 0 ? new Date().getDay() : -1;
+    // last 8 weeks, ending this week
+    const W = [...Array(8)].map((_, i) => fdAddDays(start, (i - 7) * 7));
+    const per = W.map(w => new Map(itemCounts(cosIn(w, fdAddDays(w, 7))).map(x => [x.key, x.times])));
+    const all = itemCounts(cosIn(W[0], end)).slice(0, 12), hmax = Math.max(1, ...per.flatMap(m => [...m.values()]));
+    const unused = FDX.items.filter(i => !rows.some(r => r.key === i.id)).map(i => i.name).sort((a,b) => a.localeCompare(b));
+    const label = off === 0 ? 'This week' : off === -1 ? 'Last week' : `${-off} weeks ago`;
+    return `<div class="fdnav"><button class="btn small" data-wk="-1" aria-label="Earlier week">‹</button><div><b>${label}</b><span class="muted">${esc(fmtWMD(start))} – ${esc(fmtWMD(fdAddDays(end, -1)))}</span></div><button class="btn small" data-wk="1" ${off >= 0 ? 'disabled' : ''} aria-label="Next week">›</button>${off ? '<button class="btn small ghost" data-wk="0">Back to this week</button>' : ''}</div>
+      <div class="stats">
+        <div class="stat"><b>${list.length}</b><span>checkouts · ${diff(list.length, soFar.length)} ${vsWhat}</span></div>
+        <div class="stat"><b>${units}</b><span>items lent · ${diff(units, pUnits)}</span></div>
+        <div class="stat"><b>${people(list)}</b><span>different residents</span></div>
+        <div class="stat"><b>${list.filter(c => c.open).length}</b><span>still out from this week</span></div>
+      </div>
+      <div class="fdgrid">
+        <div class="card section"><h2>How often each item went out</h2>
+          ${rows.length ? `<table class="ctable fdt"><tr><th>Item</th><th class="num">Times</th><th></th><th class="num">Items lent</th><th class="num">Last week</th></tr>
+            ${rows.map(x => `<tr><td><b>${esc(x.name)}</b>${x.category ? `<div class="muted sm">${esc(x.category)}</div>` : ''}</td><td class="num"><b>${x.times}</b></td><td class="barc">${hbar(x.times, max)}</td><td class="num">${x.units}</td><td class="num">${(prevM.get(x.key) || {}).times || 0} ${diff(x.times, (prevM.get(x.key) || {}).times || 0)}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing was checked out this week.</p>'}
+          ${unused.length && FDX.items.length ? `<p class="muted sm" style="margin:12px 0 0"><b>Not checked out this week:</b> ${unused.map(esc).join(', ')}</p>` : ''}
+        </div>
+        <div class="card section"><h2>Each day</h2>${vbars(days, DOW, { hi: todayI })}<p class="muted sm" style="margin:6px 0 0">Weeks run Sunday through the end of Saturday.</p></div>
+      </div>
+      <div class="card section"><h2>The last 8 weeks</h2>
+        ${all.length ? `<div class="hmwrap"><table class="ctable hm"><tr><th>Item</th>${W.map((w, i) => `<th class="num${i === 7 ? ' cur' : ''}">${esc(fmtMD(w))}</th>`).join('')}<th class="num">Total</th></tr>
+          ${all.map(x => `<tr><td><b>${esc(x.name)}</b></td>${per.map((m, i) => { const v = m.get(x.key) || 0; return `<td class="num${i === 7 ? ' cur' : ''}"><span class="hc" style="background:rgba(122,31,43,${v ? (0.12 + 0.6 * v / hmax).toFixed(2) : 0});color:${v / hmax > 0.55 ? '#fff' : 'inherit'}">${v || '·'}</span></td>`; }).join('')}<td class="num"><b>${x.times}</b></td></tr>`).join('')}</table></div>
+          <p class="muted sm" style="margin:8px 0 0">Each column is one Sunday-to-Saturday week, labeled by its Sunday. Darker means more checkouts.</p>` : '<p class="muted">No checkouts in the last 8 weeks.</p>'}
+      </div>`;
+  });
+  document.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { const v = +b.dataset.wk; S.fdWeek = v === 0 ? 0 : Math.min(0, (S.fdWeek || 0) + v); render(); });
+}
+
+// --- Monthly
+function renderFdMonth(){
+  renderFdFrame(() => {
+    const off = S.fdMonth || 0, now = new Date(), start = new Date(now.getFullYear(), now.getMonth() + off, 1), end = new Date(start.getFullYear(), start.getMonth() + 1, 1), pStart = new Date(start.getFullYear(), start.getMonth() - 1, 1);
+    const list = cosIn(start, end), prev = cosIn(pStart, start), rows = itemCounts(list), prevM = new Map(itemCounts(prev).map(x => [x.key, x]));
+    const pSame = off === 0 ? cosIn(pStart, new Date(Math.min(+start, +new Date(pStart.getFullYear(), pStart.getMonth(), now.getDate()) + (now - new Date(now.getFullYear(), now.getMonth(), now.getDate()))))) : prev;
+    const units = list.reduce((n, c) => n + c.qty, 0), nDays = Math.round((end - start) / DAY);
+    const perDay = [...Array(nDays)].map((_, i) => cosIn(fdAddDays(start, i), fdAddDays(start, i + 1)).length);
+    const dow = DOW.map((_, d) => list.filter(c => new Date(c.outAt).getDay() === d).length);
+    const hours = [...Array(24)].map((_, h) => list.filter(c => new Date(c.outAt).getHours() === h).length);
+    const hFirst = hours.findIndex(v => v), hLast = 23 - [...hours].reverse().findIndex(v => v);
+    const hl = h => `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`;
+    const back = list.filter(c => c.returnedAt), avgH = back.length ? back.reduce((n, c) => n + (c.returnedAt - c.outAt), 0) / back.length / 36e5 : 0;
+    const brokeN = FDX.broken.filter(b => b.at >= +start && b.at < +end).length || list.filter(c => c.broken).length;
+    const reqs = FDX.reqs.filter(r => (r.at || 0) >= +start && (r.at || 0) < +end);
+    const reqTop = [...reqs.reduce((m, r) => { const k = fdKey(r.item); const x = m.get(k) || { name: r.item, n: 0 }; x.n++; m.set(k, x); return m; }, new Map()).values()].sort((a,b) => b.n - a.n);
+    const cats = [...list.reduce((m, c) => { const k = c.category || 'Other'; m.set(k, (m.get(k) || 0) + 1); return m; }, new Map())].sort((a,b) => b[1] - a[1]);
+    const max = rows.length ? rows[0].times : 0, cmax = cats.length ? cats[0][1] : 0, busiest = dow.indexOf(Math.max(...dow));
+    const name = start.toLocaleDateString('en-US', { month:'long', year:'numeric' }), pName = pStart.toLocaleDateString('en-US', { month:'long' });
+    S._fdCsv = [['Item','Category','Times checked out','Items lent','Times in ' + pName], ...rows.map(x => [x.name, x.category, x.times, x.units, (prevM.get(x.key) || {}).times || 0])];
+    S._fdCsvName = `Front desk ${name}.csv`;
+    const fmtH = h => h >= 48 ? `${(h / 24).toFixed(1)} days` : h >= 1 ? `${h.toFixed(1)} hrs` : `${Math.round(h * 60)} min`;
+    return `<div class="fdnav"><button class="btn small" data-mo="-1" aria-label="Earlier month">‹</button><div><b>${esc(name)}</b><span class="muted">${off === 0 ? 'so far this month' : 'whole month'}</span></div><button class="btn small" data-mo="1" ${off >= 0 ? 'disabled' : ''} aria-label="Next month">›</button>${off ? '<button class="btn small ghost" data-mo="0">Back to this month</button>' : ''}<span style="flex:1"></span><button class="btn small" id="fdCsv" ${rows.length ? '' : 'disabled'}>Download CSV</button></div>
+      <div class="stats">
+        <div class="stat"><b>${list.length}</b><span>checkouts · ${diff(list.length, pSame.length)} vs ${off === 0 ? esc(pName) + ' 1–' + now.getDate() : esc(pName)}</span></div>
+        <div class="stat"><b>${units}</b><span>items lent</span></div>
+        <div class="stat"><b>${people(list)}</b><span>different residents</span></div>
+        <div class="stat"><b>${list.length ? DOW[busiest] : '–'}</b><span>busiest day of the week</span></div>
+        <div class="stat"><b>${back.length ? fmtH(avgH) : '–'}</b><span>average time out</span></div>
+        <div class="stat"><b>${lateOf(list)}</b><span>returned late or still overdue (over ${FDX.overdueHours} hrs)</span></div>
+        <div class="stat"><b>${brokeN}</b><span>came back broken</span></div>
+        <div class="stat"><b>${reqs.length}</b><span>requests for things we don’t have</span></div>
+      </div>
+      <div class="card section"><h2>Checkouts each day</h2>${vbars(perDay, perDay.map((_, i) => String(i + 1)), { h: 110, hi: off === 0 ? now.getDate() - 1 : -1 })}</div>
+      <div class="fdgrid">
+        <div class="card section"><h2>Most borrowed</h2>
+          ${rows.length ? `<table class="ctable fdt"><tr><th>Item</th><th class="num">Times</th><th></th><th class="num">Share</th><th class="num">${esc(pName)}</th></tr>
+          ${rows.map(x => `<tr><td><b>${esc(x.name)}</b>${x.category ? `<div class="muted sm">${esc(x.category)}</div>` : ''}</td><td class="num"><b>${x.times}</b></td><td class="barc">${hbar(x.times, max)}</td><td class="num">${Math.round(x.times / list.length * 100)}%</td><td class="num">${(prevM.get(x.key) || {}).times || 0} ${diff(x.times, (prevM.get(x.key) || {}).times || 0)}</td></tr>`).join('')}</table>` : '<p class="muted">Nothing was checked out this month.</p>'}
+        </div>
+        <div class="fdcol">
+          <div class="card section"><h2>By category</h2>${cats.length ? `<table class="ctable fdt">${cats.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="barc">${hbar(v, cmax)}</td><td class="num"><b>${v}</b></td></tr>`).join('')}</table>` : '<p class="muted">—</p>'}</div>
+          <div class="card section"><h2>Busiest days</h2>${vbars(dow, DOW, { h: 80, hi: list.length ? busiest : -1 })}</div>
+          ${hFirst >= 0 ? `<div class="card section"><h2>Busiest times</h2>${vbars(hours.slice(hFirst, hLast + 1), hours.slice(hFirst, hLast + 1).map((_, i) => hl(hFirst + i)), { h: 80, every: hLast - hFirst > 11 ? 3 : 1 })}<p class="muted sm" style="margin:6px 0 0">When things were checked out, by hour.</p></div>` : ''}
+          <div class="card section"><h2>Asked for but we don’t have</h2>${reqTop.length ? `<table class="ctable fdt">${reqTop.slice(0, 8).map(x => `<tr><td>${esc(x.name)}</td><td class="num"><b>${x.n}</b> ${x.n === 1 ? 'time' : 'times'}</td></tr>`).join('')}</table>` : '<p class="muted" style="margin:0">No requests this month.</p>'}</div>
+        </div>
+      </div>`;
+  });
+  document.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const v = +b.dataset.mo; S.fdMonth = v === 0 ? 0 : Math.min(0, (S.fdMonth || 0) + v); render(); });
+  const c = $('#fdCsv'); if(c) c.onclick = () => {
+    const csv = S._fdCsv.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' })); a.download = S._fdCsvName; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
 }
 
 /* ---------------- Approvals tab ---------------- */
@@ -2524,6 +2818,8 @@ function colPickers(st, r){
 }
 
 load();
+// If this browser is signed in to the front desk, load its requests quietly so the Front desk tab shows how many are new.
+if(fdxToken()) setTimeout(() => fdxRefresh(), 1500);
 </script>
 </body>
 </html>
