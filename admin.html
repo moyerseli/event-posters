@@ -1207,10 +1207,18 @@ function fdxIngest(docs){
 }
 async function fdxLoad(){
   if(!FRONT_DESK.api){ FDX.state = 'error'; FDX.err = 'No front desk script link is set (FRONT_DESK.api near the end of the code).'; return; }
-  if(!fdxToken()){ FDX.state = 'login'; return; }
   if(FDX.busy) return; FDX.busy = true;
   if(FDX.state !== 'ok') FDX.state = 'loading';
-  try { const j = await fdxCall({ op:'list', since:0 }); fdxIngest(j.docs); FDX.state = 'ok'; FDX.err = ''; }
+  try {
+    // No sign-in: the front desk script's "rdLoad" answers Program Manager with just what these tabs need.
+    // Until that script has it (FDX.rd === false), fall back to a front desk staff sign-in.
+    if(FDX.rd !== false){
+      try { const j = await fdxCall({ op:'rdLoad' }); if(!Array.isArray(j.docs)) throw { code:'old' }; fdxIngest(j.docs); FDX.rd = true; FDX.state = 'ok'; FDX.err = ''; return; }
+      catch(e){ if(e.code === 'network' || e.code === 'bad_key') throw e; FDX.rd = false; }
+    }
+    if(!fdxToken()){ FDX.state = 'login'; return; }
+    const j = await fdxCall({ op:'list', since:0 }); fdxIngest(j.docs); FDX.state = 'ok'; FDX.err = '';
+  }
   catch(e){ if(e.code === 'login'){ fdxSaveToken(''); FDX.state = 'login'; } else if(FDX.state !== 'ok' || !FDX.at){ FDX.state = 'error'; FDX.err = e.message || 'Something went wrong.'; } else FDX.err = e.message || ''; }
   finally { FDX.busy = false; }
 }
@@ -1267,7 +1275,7 @@ async function setReqStatus(group, status){
   const at = Date.now();
   FDX.reqs.forEach(r => { if(ids.includes(r.id)){ r.status = status; r.statusAt = at; } });
   renderWhenFree(render);
-  try { await fdxCall({ op:'write', ops: ids.map(id => ({ op:'update', path:'requests/' + id, data:{ status, statusAt: at } })) }); toast(status === 'new' ? 'Moved back to New' : `Marked “${REQ_ST[status][0]}”`); }
+  try { await fdxCall(FDX.rd ? { op:'rdSetStatus', ids, status } : { op:'write', ops: ids.map(id => ({ op:'update', path:'requests/' + id, data:{ status, statusAt: at } })) }); toast(status === 'new' ? 'Moved back to New' : `Marked “${REQ_ST[status][0]}”`); }
   catch(e){ FDX.reqs.forEach(r => { if(before.has(r.id)) r.status = before.get(r.id); }); renderWhenFree(render); toast(e.code === 'login' ? 'Your front desk sign-in ran out. Sign in again.' : "Couldn't save that: " + (e.message || ''), true); if(e.code === 'login'){ fdxSaveToken(''); FDX.state = 'login'; render(); } }
 }
 
@@ -1281,6 +1289,7 @@ function renderFdFrame(inner){
   }
   if(FDX.state === 'login'){
     body.innerHTML = `<div class="card section fdlogin"><h2>Sign in with your front desk username</h2>
+      <p class="msg info" style="margin:0 0 10px">This sign-in is only needed until the front desk’s Google script is updated. After that the Front desk tab opens with no username or password.</p>
       <p>These numbers come from the <a href="${esc(FRONT_DESK.page)}" target="_blank" rel="noopener">front desk checkout site</a>. Use the same username and password as there. Don’t have one? Add yourself to the <b>Staff</b> tab of the front desk’s Google Sheet.</p>
       <form id="fdxForm" autocomplete="on">
         <label>Username<input type="text" id="fdxUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -1306,9 +1315,9 @@ function renderFdFrame(inner){
     return;
   }
   const upd = FDX.at ? new Date(FDX.at).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) : '';
-  body.innerHTML = inner() + `<p class="fdfoot muted">From the front desk site · updated ${esc(upd)}${FDX.err ? ` · <span style="color:#b42318">couldn’t refresh: ${esc(FDX.err)}</span>` : ''} · <a href="#" id="fdxRe">Refresh</a> · <a href="#" id="fdxOut">Sign out of the front desk</a></p>`;
+  body.innerHTML = inner() + `<p class="fdfoot muted">From the front desk site · updated ${esc(upd)}${FDX.err ? ` · <span style="color:#b42318">couldn’t refresh: ${esc(FDX.err)}</span>` : ''} · <a href="#" id="fdxRe">Refresh</a>${FDX.rd ? '' : ' · <a href="#" id="fdxOut">Sign out of the front desk</a>'}</p>`;
   $('#fdxRe').onclick = e => { e.preventDefault(); FDX.err = ''; fdxRefresh(); };
-  $('#fdxOut').onclick = e => { e.preventDefault(); if(!confirm('Sign out of the front desk? This also signs this computer out of the front desk checkout site.')) return; fdxSaveToken(''); Object.assign(FDX, { state:'login', items:[], cos:[], broken:[], reqs:[], at:0 }); render(); };
+  if($('#fdxOut')) $('#fdxOut').onclick = e => { e.preventDefault(); if(!confirm('Sign out of the front desk? This also signs this computer out of the front desk checkout site.')) return; fdxSaveToken(''); Object.assign(FDX, { state:'login', items:[], cos:[], broken:[], reqs:[], at:0 }); render(); };
   fdxStartAuto();
 }
 
@@ -2818,8 +2827,8 @@ function colPickers(st, r){
 }
 
 load();
-// If this browser is signed in to the front desk, load its requests quietly so the Front desk tab shows how many are new.
-if(fdxToken()) setTimeout(() => fdxRefresh(), 1500);
+// Load the front desk's requests quietly so the Front desk tab shows how many are new.
+setTimeout(() => fdxRefresh(), 1500);
 </script>
 </body>
 </html>
