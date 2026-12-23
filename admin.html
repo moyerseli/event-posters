@@ -361,6 +361,8 @@
   .evp-shophead{display:flex;align-items:center;gap:10px;margin-bottom:4px} .evp-shophead h4{margin:0}
   .evp-edit input{width:100%;box-sizing:border-box;padding:6px 8px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--card,#fff)}
   .evp-edit td{padding:5px 6px} .evp-edacts{display:flex;gap:8px;margin-top:10px;align-items:center}
+  .evp-total{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;margin-top:10px;padding:14px 16px;border-radius:10px;background:var(--bg,#f3f1ee);border:1px solid var(--line)}
+  .evp-totnum{font-size:26px;font-weight:700;line-height:1.1} .evp-totsub{font-size:18px;font-weight:600} .evp-totnote{margin-left:auto;font-size:12px;align-self:flex-end}
   .evp-over{color:#b42318} .evp-note{font-size:12px;margin:6px 0 0} .evp-list{margin:0;padding-left:20px;line-height:1.6}
   .evp-older{margin-top:16px} .evp-older summary{cursor:pointer;font-weight:600} .evp-post{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)} .evp-post:first-of-type{border-top:0;padding-top:0}
   @media (max-width:640px){ .evp-head,.evp-sec{padding:16px} .evp-head h2{font-size:23px} .evp-shop th:nth-child(3),.evp-shop td:nth-child(3){display:none} }
@@ -2345,15 +2347,15 @@ function renderEventPage(){
   const items = r && Array.isArray(r.items) ? r.items.filter(x => x && x.item) : null;
   const lines = !items && Array.isArray(fl.shopping) ? fl.shopping : (!items && fl.shopping ? [fl.shopping] : []);
   const costOf = it => it.product && it.product.price ? Number(it.product.price) * Math.max(1, Number(it.qty) || 1) : Number(String(it.cost || '').replace(/[^0-9.]/g, '')) || 0;
-  const listed = items ? items.filter(it => !it.storage).reduce((s, it) => s + costOf(it), 0) : 0;
+  const listed = items ? items.filter(it => !it.storage).reduce((s, it) => s + costOf(it), 0)
+    : lines.reduce((s, l) => s + importShopping(l).reduce((a, it) => a + (Number(it.cost) || 0), 0), 0);   // a list typed in the form: the prices on its lines
   const block = (label, v) => v && (!Array.isArray(v) || v.length) ? `<div class="evp-q"><h4>${esc(label)}</h4>${Array.isArray(v) ? (v.length > 1 ? `<ul>${v.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(v[0])}</p>`) : `<p>${esc(v)}</p>`}</div>` : '';
   const shop = items && items.length ? `<table class="grid evp-shop"><thead><tr><th>Item</th><th>Count</th><th>Where</th><th style="text-align:right">Cost</th></tr></thead><tbody>
       ${items.map(it => { const c = costOf(it), p = it.product;
         return `<tr><td>${esc(it.item)}${p && p.title ? `<div class="muted">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}${p.size ? ' · ' + esc(p.size) : ''}</div>` : ''}</td>
         <td>${Math.max(1, Number(it.qty) || 1)}</td><td>${it.storage ? 'Finn Storage (free)' : esc((p && p.store ? p.store.replace(/^\w/, x => x.toUpperCase()) : '') || it.where || '')}</td><td style="text-align:right">${it.storage ? '—' : c ? money(c) : ''}</td></tr>`; }).join('')}
-      </tbody>${listed ? `<tfoot><tr><td colspan="3"><b>Listed costs</b>${budget ? ` <span class="muted">· budget ${money(budget)}</span>` : ''}</td><td style="text-align:right"><b class="${budget && listed > budget ? 'evp-over' : ''}">${money(listed)}</b></td></tr></tfoot>` : ''}</table>
-      <p class="muted evp-note">The costs are what the CF wrote on each line, so a line's cost may be for one item or for all of them.</p>`
-    : lines.length ? `<ul class="evp-list">${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">No shopping list on the form.</p>';
+      </tbody></table>${estTotal(listed, budget)}`
+    : lines.length ? `<ul class="evp-list">${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${estTotal(listed, budget)}` : '<p class="muted">No shopping list on the form.</p>';
   const POSTK = Object.keys(POST_LABELS || {});
   body.innerHTML = `<div class="evp">
     <button class="btn ghost evp-back" id="evBack">← Back to the schedule</button>
@@ -2392,6 +2394,13 @@ function renderEventPage(){
   body.querySelectorAll('[data-goap]').forEach(a => a.onclick = ev => { ev.preventDefault(); S.apFilter = rv.status; S.tab = 'approvals'; history.pushState(null, '', location.pathname + location.search); render(); });
 }
 
+// The bottom line of a shopping list: what it's estimated to cost, against the event's budget.
+function estTotal(total, budget){
+  const left = budget ? budget - total : 0;
+  return `<div class="evp-total"><div><div class="lbl">Estimated total</div><div class="evp-totnum ${budget && total > budget ? 'evp-over' : ''}">${money(total)}</div></div>
+    ${budget ? `<div><div class="lbl">Budget</div><div class="evp-totsub">${money(budget)}</div></div><div><div class="lbl">${left >= 0 ? 'Left over' : 'Over budget'}</div><div class="evp-totsub ${left < 0 ? 'evp-over' : ''}">${money(Math.abs(left))}</div></div>` : ''}
+    <div class="muted evp-totnote">Adds up the cost on each line${total ? '' : ' (no costs were given)'}.</div></div>`;
+}
 // Click once to arm a link, again to do it.
 function confirmTwice(el, text){ if(el.dataset.sure) return true; el.dataset.sure = 1; el.textContent = text; return false; }
 // Staff edit the shopping list right on the event page. Items from Finn Storage stay as they are (approving took them already).
@@ -2401,13 +2410,13 @@ function editShopList(e, r, items, lines){
   const draw = () => {
     box.innerHTML = `<div class="evp-shophead"><h4>Shopping list</h4><span class="muted" style="font-size:13px">Editing</span></div>
       <datalist id="evStores">${STORES.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-      <div style="overflow-x:auto"><table class="grid evp-shop evp-edit"><thead><tr><th>Item</th><th style="width:80px">Count</th><th style="width:150px">Where</th><th style="width:100px">Cost ($)</th><th style="width:36px"></th></tr></thead><tbody>
+      <div style="overflow-x:auto"><table class="grid evp-shop evp-edit"><thead><tr><th>Item</th><th style="width:80px">Count</th><th style="width:150px">Where</th><th style="width:110px">Cost ($, all of them)</th><th style="width:36px"></th></tr></thead><tbody>
       ${rows.map((it, i) => it.storage ? `<tr><td>${esc(it.item)}<div class="muted">From Finn Storage · can't be changed here</div></td><td>${Math.max(1, Number(it.qty) || 1)}</td><td>Finn Storage</td><td>—</td><td></td></tr>`
         : `<tr data-i="${i}"><td><input type="text" data-k="item" value="${esc(it.item)}" placeholder="Item"></td><td><input type="number" min="1" max="999" data-k="qty" value="${Math.max(1, Number(it.qty) || 1)}"></td>
           <td><input type="text" data-k="where" list="evStores" value="${esc(it.where || (it.product && it.product.store ? it.product.store.replace(/^\w/, c => c.toUpperCase()) : ''))}" placeholder="Store"></td>
           <td><input type="text" inputmode="decimal" data-k="cost" value="${esc(it.cost || (it.product && it.product.price ? (Number(it.product.price) * Math.max(1, Number(it.qty) || 1)).toFixed(2) : ''))}" placeholder="0.00"></td>
           <td><button class="btn ghost small" data-rm="${i}" title="Remove this item">✕</button></td></tr>`).join('')}
-      </tbody></table></div>
+      </tbody></table></div><div id="shTotal"></div>
       <div class="evp-edacts"><button class="btn small" id="shAdd">+ Add item</button><span style="flex:1"></span><button class="btn small" id="shCancel">Cancel</button><button class="btn small primary" id="shSave">Save list</button></div>`;
     const read = () => box.querySelectorAll('tr[data-i]').forEach(tr => { const it = rows[+tr.dataset.i];
       const name = tr.querySelector('[data-k=item]').value.trim();
@@ -2421,6 +2430,9 @@ function editShopList(e, r, items, lines){
     $('#shSave').onclick = async ev => { read(); const b = ev.currentTarget; b.disabled = true; b.innerHTML = '<span class="spin"></span>';
       try{ await saveShopList(e, rows.filter(it => it.item)); }catch(err){ b.disabled = false; b.textContent = 'Save list'; } };
     box.querySelectorAll('input').forEach(inp => inp.onkeydown = k => { if(k.key === 'Enter'){ k.preventDefault(); $('#shSave').click(); } });
+    // The estimated total updates as costs are typed.
+    const sum = () => { const t = [...box.querySelectorAll('tr[data-i] [data-k=cost]')].reduce((a, i) => a + (Number(i.value.replace(/[^0-9.]/g, '')) || 0), 0); $('#shTotal').innerHTML = estTotal(t, eventBudget(e)); };
+    box.querySelectorAll('[data-k=cost]').forEach(i => i.addEventListener('input', sum)); sum();
   };
   draw();
   if(!rows.length) $('#shAdd').click();
