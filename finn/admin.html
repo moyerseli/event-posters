@@ -347,7 +347,7 @@
   .vb.hi .b{opacity:1} .vb .n{font-size:11px;color:var(--muted);height:16px} .vb .l{font-size:11px;color:var(--muted);height:18px;padding-top:3px;white-space:nowrap}
   .hmwrap{overflow-x:auto} .hm th.cur,.hm td.cur{background:var(--card2,#f4f1ea)}
   .hc{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:600}
-  .ename.evlink{display:block;color:inherit;text-decoration:none;cursor:pointer} .ename.evlink:hover{color:var(--accent,#7a1f2b);text-decoration:underline}
+  .evlink{color:inherit;text-decoration:none;cursor:pointer} .evlink:hover{color:var(--accent,#7a1f2b);text-decoration:underline} .ename.evlink{display:block}
   .evlink-sm{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;color:var(--accent,#7a1f2b);text-decoration:none} .evlink-sm:hover{text-decoration:underline}
   .evp{max-width:900px} .evp-back{margin:0 0 10px -8px}
   .evp-head{padding:22px 24px} .evp-head h2{margin:8px 0 4px;font-size:28px;line-height:1.15} .evp-top{display:flex;gap:10px;align-items:center}
@@ -1526,7 +1526,7 @@ function apCard(e){
     ? `<button class="btn ok" data-ap="approve">✓ Approve</button><button class="btn no" data-ap="deny">Deny…</button><span class="sub">${e.cfs.some(cfEmail) ? esc(e.cfs.filter(cfEmail).join(', ')) + ' gets an email either way.' : 'No CF email saved for this event, so nobody is emailed.'}</span>`
     : `<button class="btn" data-ap="undo">Move back to Waiting</button>${r.status === 'approved' ? '<button class="btn no" data-ap="deny">Deny…</button>' : '<button class="btn ok" data-ap="approve">✓ Approve anyway</button>'}`;
   return `<div class="card section apcard" data-id="${esc(e.id)}">
-    <div class="aphead"><div class="t"><span class="etype ${typeClass(e)}">${esc(t.short)}</span> <h3 style="display:inline">${esc(eventName(e))}</h3>
+    <div class="aphead"><div class="t"><span class="etype ${typeClass(e)}">${esc(t.short)}</span> <h3 style="display:inline"><a class="evlink" href="#event=${encodeURIComponent(e.id)}" data-open="${esc(e.id)}" title="Open this event's page">${esc(eventName(e))}</a></h3>
         <div class="sub" style="margin-top:4px">${[kindLine(e), fmtDate(e.date), fl.time || e.time, fl.location].filter(Boolean).map(esc).join(' · ')}</div>
         <div class="sub">From <b>${esc(String(resp.by || '').replace(' (CF site)', ''))}</b>${e.cfs.length > 1 ? ' · ' + esc(e.cfs.join(', ')) : ''}${resp.at ? ' · sent ' + esc(resp.at) : ''}${resp.site ? ' on the CF site' : ''}</div></div>
       <span class="rv ${r.status}">${esc(pill)}</span></div>
@@ -1643,7 +1643,7 @@ function renderShopping(){
     return `<div class="card shopev" id="shop-${esc(e.id)}"><div class="shophead">
         <span class="etype ${typeClass(e)}">${esc(typeInfo(e).short)}</span>
         <b>${esc(fmtDate(e.date))}</b><span class="muted" style="font-size:13px">Week ${e.week || '–'}</span>
-        <span>${esc(eventName(e))}</span><span class="muted" style="font-size:13px">${names}</span>
+        <span><a class="evlink" href="#event=${encodeURIComponent(e.id)}" data-open="${esc(e.id)}" title="Open this event's page">${esc(eventName(e))}</a></span><span class="muted" style="font-size:13px">${names}</span>
         <span class="tot ${budget && tot > budget ? 'over' : ''}">${money(tot)}${budget ? ` <span class="muted" style="font-weight:500;font-size:13px">of ${money(budget)} budget</span>` : ''}</span></div>
       <table class="shoptable"><thead><tr><th style="width:1%">Ordered</th><th>Item (from the form)</th><th class="hide-sm">Buy</th><th>Cheapest find</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }).join('');
@@ -1940,7 +1940,7 @@ function resultRow({ e, r, rt }){
   return `<div class="card res ${r.rs.length ? '' : 'noform'}" id="res-${esc(e.id)}">
     <div class="res-top">
       <div class="res-when">${fmtDate(e.date)}${e.week ? `<div class="sub">Week ${e.week}</div>` : ''}</div>
-      <div class="res-what"><span class="etype ${typeClass(e)}">${e.type === 'wing' ? 'Wing' : e.type.toUpperCase()}</span> <b>${esc(title)}</b>${r.pillar ? ` <span class="pillar">${esc(r.pillar)}</span>` : ''}<div class="sub">${esc(cfs)}</div></div>
+      <div class="res-what"><span class="etype ${typeClass(e)}">${e.type === 'wing' ? 'Wing' : e.type.toUpperCase()}</span> <b><a class="evlink" href="#event=${encodeURIComponent(e.id)}" data-open="${esc(e.id)}" title="Open this event's page">${esc(title)}</a></b>${r.pillar ? ` <span class="pillar">${esc(r.pillar)}</span>` : ''}<div class="sub">${esc(cfs)}</div></div>
       <div class="res-num"><b>${r.att ?? '—'}</b><span>${r.attFromCheckins ? 'checked in' : 'came'}${r.ci && !r.attFromCheckins ? `<br>${r.ci} checked in` : ''}</span></div>
       <div class="res-num"><b>${pct(r.stayPct)}</b><span>${r.stayed != null ? `stayed (${r.stayed})` : 'stayed'}</span></div>
       <div class="res-num"><b>${r.spent != null ? money(r.spent) : '—'}</b><span>${r.budget ? 'of ' + money(r.budget) : 'spent'}${per ? '<br>' + per : ''}</span></div>
@@ -2320,6 +2320,12 @@ addEventListener('popstate', () => {
   if(S.loaded) render();
 });
 { const m = location.hash.match(/^#event=(.+)$/); if(m){ S.eventId = decodeURIComponent(m[1]); S.tab = 'event'; } }
+// Any event name on any tab opens that event's page (Ctrl/Cmd-click opens it in a new tab).
+document.addEventListener('click', ev => {
+  const a = ev.target.closest && ev.target.closest('[data-open]');
+  if(!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
+  ev.preventDefault(); ev.stopPropagation(); openEventPage(a.dataset.open);
+}, true);
 function renderEventPage(){
   const body = $('#tabBody'), e = S.events.find(x => x.id === S.eventId);
   if(!e){ body.innerHTML = `<div class="card empty"><h3>That event isn't on the site anymore</h3><button class="btn" id="evBack">← Back to the schedule</button></div>`; $('#evBack').onclick = closeEventPage; return; }
@@ -2377,7 +2383,6 @@ function renderEventPage(){
 
 function wireCard(card){
   const id = card.dataset.id, ev = () => S.events.find(e => e.id === id), input = card.querySelector('input[type=file]');
-  card.querySelectorAll('[data-open]').forEach(a => a.onclick = ev => { if(ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); openEventPage(id); });
   card.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
     const a = b.dataset.act;
     if(a === 'upload') input.click();
