@@ -363,6 +363,8 @@
   .evp-edit td{padding:5px 6px} .evp-edacts{display:flex;gap:8px;margin-top:10px;align-items:center}
   .evp-total{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;margin-top:10px;padding:14px 16px;border-radius:10px;background:var(--bg,#f3f1ee);border:1px solid var(--line)}
   .evp-totnum{font-size:26px;font-weight:700;line-height:1.1} .evp-totsub{font-size:18px;font-weight:600} .evp-totnote{margin-left:auto;font-size:12px;align-self:flex-end}
+  .qmoney{margin-top:14px;padding:18px 22px} .qm-total{font-size:34px;font-weight:800;line-height:1.1;margin-top:2px}
+  .qm-budget{font-size:16px;font-weight:600;margin-top:4px} .qm-note{font-size:12px;margin-top:8px}
   .evp-over{color:#b42318} .evp-note{font-size:12px;margin:6px 0 0} .evp-list{margin:0;padding-left:20px;line-height:1.6}
   .evp-older{margin-top:16px} .evp-older summary{cursor:pointer;font-weight:600} .evp-post{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)} .evp-post:first-of-type{border-top:0;padding-top:0}
   @media (max-width:640px){ .evp-head,.evp-sec{padding:16px} .evp-head h2{font-size:23px} .evp-shop th:nth-child(3),.evp-shop td:nth-child(3){display:none} }
@@ -1596,7 +1598,7 @@ function shopPick(it){
   return w && a ? (w.price <= a.price ? w : a) : (w || a || null);
 }
 function shopBuy(it){ const b = shopState(it).buy; return b != null ? b : (it.qty <= 12 ? it.qty : 1); }
-const money = n => '$' + (Math.round(n*100)/100).toFixed(2);
+const money = n => '$' + (Math.round(n*100)/100).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
 const storeName = s => ({ walmart:'Walmart', amazon:'Amazon', target:'Target' })[s] || String(s || 'Other');
 function searchLinks(it){
   const q = encodeURIComponent(it.name);
@@ -2277,6 +2279,7 @@ function renderSchedule(){
     <div id="pdfMsg"></div>
     <div class="schedgrid"><div>
     <div class="events">${filtered.map(evCard).join('') || '<div class="card empty">No events yet this quarter.</div>'}</div>
+    ${all.length ? quarterMoney(q, all) : ''}
     ${skipped.length || breakLines.length ? `<div class="skipped" style="margin-top:10px">${[...breakLines, ...skipped.map(s => `No ${esc(CONFIG.EVENT_TYPES[s.type].name)} in week ${s.week} (${fmtDate(s.date)}: ${esc(s.why)})`)].join('<br>')}</div>` : ''}
     </div>${wingPanel(all)}</div>`;
   body.querySelectorAll('[data-wing]').forEach(r => r.onclick = () => {
@@ -2390,12 +2393,33 @@ function renderEventPage(){
   body.querySelectorAll('[data-goap]').forEach(a => a.onclick = ev => { ev.preventDefault(); S.apFilter = rv.status; S.tab = 'approvals'; history.pushState(null, '', location.pathname + location.search); render(); });
 }
 
+// An event's estimated cost: the cost on each line of its newest program form's shopping list (Finn Storage items are free).
+function shopCost(it){ return it.product && it.product.price ? Number(it.product.price) * Math.max(1, Number(it.qty) || 1) : Number(String(it.cost || '').replace(/[^0-9.]/g, '')) || 0; }
+function estimateOf(e){
+  const r = [...((FORMS[e.id] || {}).responses || [])].sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+  if(!r) return null;
+  if(Array.isArray(r.items)) return r.items.filter(it => it && it.item && !it.storage).reduce((s, it) => s + shopCost(it), 0);
+  const fl = (r.fields || {}).shopping, lines = Array.isArray(fl) ? fl : fl ? [fl] : [];
+  return lines.reduce((s, l) => s + importShopping(l).reduce((a, it) => a + (Number(it.cost) || 0), 0), 0);
+}
 // The bottom line of a shopping list: what it's estimated to cost, against the event's budget.
 function estTotal(total, budget){
   const left = budget ? budget - total : 0;
   return `<div class="evp-total"><div><div class="lbl">Estimated total</div><div class="evp-totnum ${budget && total > budget ? 'evp-over' : ''}">${money(total)}</div></div>
     ${budget ? `<div><div class="lbl">Budget</div><div class="evp-totsub">${money(budget)}</div></div><div><div class="lbl">${left >= 0 ? 'Left over' : 'Over budget'}</div><div class="evp-totsub ${left < 0 ? 'evp-over' : ''}">${money(Math.abs(left))}</div></div>` : ''}
     <div class="muted evp-totnote">Adds up the cost on each line${total ? '' : ' (no costs were given)'}.</div></div>`;
+}
+// Bottom of the Schedule: the estimated cost of every event this quarter, and below it the total of their budgets.
+function quarterMoney(q, evs){
+  const est = evs.map(e => ({ e, v: estimateOf(e) })), priced = est.filter(x => x.v);
+  const total = priced.reduce((s, x) => s + x.v, 0), budget = evs.reduce((s, e) => s + eventBudget(e), 0);
+  const noList = evs.length - priced.length;
+  return `<div class="card qmoney">
+    <div class="lbl">Estimated total for ${esc(q.name)}</div>
+    <div class="qm-total ${budget && total > budget ? 'evp-over' : ''}">${money(total)}</div>
+    <div class="qm-budget">Could have spent ${money(budget)}${budget ? ` <span class="muted">· ${total <= budget ? money(budget - total) + ' under' : money(total - budget) + ' over'}</span>` : ''}</div>
+    <div class="muted qm-note">Adds up the shopping lists of ${priced.length} event${priced.length === 1 ? '' : 's'}${noList ? `; ${noList} ha${noList === 1 ? 's' : 've'} no list or no costs yet` : ''}. Could have spent is every event's budget added together.</div>
+  </div>`;
 }
 // Click once to arm a link, again to do it.
 function confirmTwice(el, text){ if(el.dataset.sure) return true; el.dataset.sure = 1; el.textContent = text; return false; }
