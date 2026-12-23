@@ -141,6 +141,7 @@
   .ev.flash{outline:3px solid #f0b429;outline-offset:2px}
   .ev.drag{outline:2px dashed var(--brand);outline-offset:-4px;background:#fff8f8}
   .drophint{font-size:12px;color:var(--muted);margin-top:4px}
+  .rmrow{display:flex;gap:8px;align-items:center} .rmrow input{flex:1;min-width:0}
   .ev .poster{position:relative} .ev .poster .dropmsg{display:none}
   .ev.drag .poster .dropmsg{display:grid;place-items:center;position:absolute;inset:-6px;border:2px dashed var(--brand);border-radius:10px;background:#fff1f2;color:var(--brand);font-weight:700;font-size:14px;z-index:2;pointer-events:none}
   .date .d{font-weight:700;font-size:16px}
@@ -2516,7 +2517,7 @@ function wireCard(card){
     if(a === 'upload') input.click();
     if(a === 'view') openPoster(ev());
     if(a === 'edit') openEvent(ev());
-    if(a === 'remind') remind([id]);
+    if(a === 'remind') openReminder(ev());
     // Remove and Mark received update the page right away; Google catches up in the background,
     // and the change is undone on the page (with a message) if Google says no.
     if(a === 'rmposter'){
@@ -2605,6 +2606,44 @@ function remindMissing(all){
     ${ids.map(id => { const e = S.events.find(x=>x.id===id); return `<div style="font-size:13px">• ${fmtDate(e.date)} – ${esc(eventName(e))}: ${e.cfs.map(n => cfEmail(n) ? esc(n) : `<span style="color:#a15c00">${esc(n)} (no email)</span>`).join(', ') || '<i>no CFs</i>'}</div>`; }).join('')}
     <p class="muted" style="font-size:13px">Automatic reminders also go out on their own ${esc(S.settings.reminderDays||'7,3,1')} days before each event once the daily reminder is turned on (see Settings).</p>`,
     ok:'Send emails', onOk: () => remind(ids) });
+}
+// Remind: a pop-up with the CFs' emails and a draft email to copy into your own email (nothing is sent from the site).
+function openReminder(e){
+  const t = typeInfo(e), need = [!formDone(e) && 'program form', !posterDone(e) && 'poster'].filter(Boolean);
+  const withMail = e.cfs.filter(n => cfEmail(n)), noMail = e.cfs.filter(n => !cfEmail(n));
+  const emails = withMail.map(cfEmail).join(', ');
+  const first = n => String(n).split(/\s+/)[0];
+  const fn = e.cfs.map(first), hello = !fn.length ? 'there' : fn.length < 3 ? fn.join(' and ') : fn.slice(0, -1).join(', ') + ', and ' + fn[fn.length - 1];
+  const what = need.length ? need.join(' and ') : 'program form and poster';
+  const sign = S.settings.senderName || ((S.settings.hallName || CONFIG.HALL_NAME) + ' Staff');
+  const draft = due => {
+    const kind = CONFIG.EVENT_TYPES[e.type] || e.type === 'wing' ? t.name : '';
+    const name = eventName(e), label = kind && name !== kind ? `${name} (${kind})` : name;
+    return { subject: `Reminder: ${what} for ${name} due ${fmtDate(due)}`,
+      body: `Hi ${hello},\n\nThis is a reminder that the ${what} for ${label} on ${fmtDateLong(e.date)} ${need.length === 1 ? 'is' : 'are'} still needed.\n\n`
+        + `Please send ${need.length === 1 ? 'it' : 'them'} by ${fmtDateLong(due)} on the CF site:\n${cfSiteUrl()}\n\n`
+        + (need.includes('program form') ? `On the Program form tab, pick ${name} and fill it in${need.includes('poster') ? ', and attach your poster there too' : ''}.\n` : need.includes('poster') ? `On the Program form tab, pick ${name} and attach your poster.\n` : '')
+        + `\nLet me know if you have any questions.\n\nThanks,\n${sign}` };
+  };
+  let due = addDays(todayStr(), 7), edited = false, d = draft(due);
+  const m = openModal({ title:`Reminder for ${eventName(e)}`, wide:true, body:`
+    <p class="muted" style="margin-top:0">Copy these into your own email. Nothing is sent from the site.</p>
+    <div class="field"><label>Due by</label><input type="date" id="rmDue" value="${due}" style="max-width:200px"><div class="hint">Starts a week from today. ${e.date < due && e.date >= todayStr() ? `<b>Heads up:</b> the event is ${esc(fmtDate(e.date))}, before this date.` : ''}</div></div>
+    <div class="field"><label>To</label><div class="rmrow"><input type="text" id="rmTo" readonly value="${esc(emails)}" placeholder="No CF emails saved"><button class="btn small" data-copy="rmTo">Copy</button></div>
+      ${noMail.length ? `<div class="hint" style="color:#a15c00">No email saved for ${esc(noMail.join(', '))}. Add it in Settings → CFs.</div>` : ''}</div>
+    <div class="field"><label>Subject</label><div class="rmrow"><input type="text" id="rmSubj" value="${esc(d.subject)}"><button class="btn small" data-copy="rmSubj">Copy</button></div></div>
+    <div class="field"><label>Message</label><textarea id="rmBody" rows="13" style="width:100%;box-sizing:border-box;font:inherit;line-height:1.45">${esc(d.body)}</textarea>
+      <div class="rmrow" style="margin-top:6px"><button class="btn small primary" data-copy="rmBody">Copy message</button><a class="btn small" id="rmMail" href="#">Open in my email app</a></div></div>` });
+  const setMail = () => { $('#rmMail', m).href = `mailto:${emails.replace(/\s+/g, '')}?subject=${encodeURIComponent($('#rmSubj', m).value)}&body=${encodeURIComponent($('#rmBody', m).value)}`; };
+  $('#rmDue', m).onchange = ev => { if(!isDate(ev.target.value)) return; due = ev.target.value; d = draft(due); $('#rmSubj', m).value = d.subject;
+    if(!edited) $('#rmBody', m).value = d.body; else toast('Due date changed. Your edited message was kept, so update the date in it yourself.'); setMail(); };
+  $('#rmBody', m).oninput = () => { edited = true; setMail(); }; $('#rmSubj', m).oninput = setMail;
+  m.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    const el = $('#' + b.dataset.copy, m); if(!el.value){ toast('Nothing to copy', true); return; }
+    try{ await navigator.clipboard.writeText(el.value); }catch(err){ el.select(); document.execCommand('copy'); }
+    const old = b.textContent; b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = old; }, 1500);
+  });
+  setMail();
 }
 async function remind(ids){
   try{
