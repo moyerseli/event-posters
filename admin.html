@@ -680,6 +680,8 @@ async function demoApi(action, p){
     case 'load': {
       const forms = {};
       s.events.forEach(e => { forms[e.id] = { done: e.formManual === 'yes', manual: e.formManual === 'yes', responses: [] }; });
+      Object.entries(s.imported || {}).forEach(([id, f]) => { if(forms[id]){ forms[id].done = true; forms[id].responses.unshift({ at:f.at.slice(0, 10), ts:Date.parse(f.at), by:f.by + ' (Google Form)', answers:[], site:true, items:f.shopping,
+        fields:{ ...Object.fromEntries(['title','time','location','description','goals'].filter(k => f[k]).map(k => [k, f[k]])), ...(f.shopping.length ? { shopping:f.shopping.map(i => i.item + (i.cost ? ' — about $' + i.cost : '')) } : {}), ...(f.collaborators ? { collaborators:[f.collaborators] } : {}) } }); } });
       const sample = s.events.find(e => e.id === 'winter-2027-mnd-w1');
       if(sample){ forms[sample.id] = { done:true, manual:false, sample:true, responses:[{ at:'Dec 28, 10:14 AM', by:'(sample response)', answers:[], fields:{
         title:'Mud Cup Social', time:'7:30 PM', location:'Finn Hall lounge',
@@ -715,6 +717,7 @@ async function demoApi(action, p){
       demoSave(s); return ok();
     }
     case 'saveSettings': s.settings = { ...s.settings, ...p.settings }; demoSave(s); return ok();
+    case 'importForms': { s.imported = s.imported || {}; p.forms.forEach(f => { s.imported[f.eventId] = f; s.approvals = s.approvals || {}; s.approvals[f.eventId] = { status:'approved', note:'', by:'', at:new Date().toISOString() }; }); demoSave(s); return ok({ saved:p.forms.length }); }
     case 'setFormManual': { const e = s.events.find(x=>x.id===p.id); if(e) e.formManual = p.value; demoSave(s); return ok(); }
     case 'uploadPoster': {
       const e = s.events.find(x=>x.id===p.eventId); if(!e) throw new Error('Event not found');
@@ -2524,6 +2527,42 @@ function importCfs(text, email){
   });
   return found;
 }
+// A shopping list typed into the form, one item per line: "Oreos x3 - 5.99 each", "- Felt (buy)", "Notebooks ~ 8 ~ $9.50 ~ https://…".
+// Links, totals and budget lines are left out; the store is taken from the line or a heading like "ALL FROM WALMART".
+function importShopping(text){
+  const out = []; let store = '';
+  const STORES = ['walmart','target','amazon','costco',"trader joe's",'safeway','cinnabon','popeyes'];
+  const storeOf = t => { const m = String(t).toLowerCase().match(/\b(walmart|target|amazon|costco|trader joe'?s|safeway|cinnabon|popeyes)\b/); return m ? STORES.find(x => x.replace("'", '') === m[1].replace("'", '')) || m[1] : ''; };
+  const nice = st => st ? st.replace(/(^|\s)\w/g, c => c.toUpperCase()) : '';
+  // A product name from a store link: amazon.com/Lego-Succulents-Flowers/dp/…, walmart.com/ip/Great-Value-…/123
+  const fromUrl = u => { const m = u.match(/(?:amazon\.com|target\.com|walmart\.com)\/(?:ip\/|p\/)?([A-Za-z0-9%][^/?#]*?)\/(?:dp|-\/A-|\d)/i);
+    return m ? decodeURIComponent(m[1]).replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) : ''; };
+  const URL_RE = /(?:https?:\/\/|\bwww\.)\S+|\b[\w-]+\.(?:com|net|org)\/\S*/gi;
+  String(text || '').split(/\n+/).forEach(line => {
+    const urls = line.match(URL_RE) || [];
+    let t = line.replace(URL_RE, '').replace(/\b(link|links)\s*:\s*/ig, '').replace(/^[\s•*\-–·>]+/, '').replace(/[\s~|\-–:,]+$/, '').trim();
+    const st = storeOf(t) || storeOf(urls.join(' '));
+    if(!/[a-z]/i.test(t)){
+      // Only a link: it names the item just above when that one had no name ("Cost: $37, quantity: 1"), else it's that item's
+      // link. A list that is only links gets an item per link.
+      const name = urls.map(fromUrl).find(Boolean), prev = out[out.length - 1];
+      if(!name) return;
+      if(prev && prev.noName){ prev.item = name; prev.noName = false; prev.where = prev.where || nice(st); }
+      else if(!prev || prev.fromLink) out.push({ item:name, qty:1, where:nice(st || store), cost:'', fromLink:true });
+      return;
+    }
+    if(t.length < 2) return;
+    if(/^(total|subtotal|budget|estimated?|estimate|supplies( required)?|shopping list|note)\b/i.test(t) || (st && t.replace(/all|from|shopping|list|total|cost|[=:$\d.,\s*]|walmart|target|amazon|costco|trader joe'?s/ig, '').length < 4)){ if(st) store = st; return; }
+    const money = [...t.matchAll(/\$\s?(\d+(?:\.\d{1,2})?)|(\d+\.\d{2})(?!\d)/g)].map(m => m[1] || m[2]);
+    const qty = (t.match(/\bx\s?(\d{1,3})\b|\((\d{1,3})\s*(?:x|pk|pack|ct)?\)|^(\d{1,3})\s*x\s|quantity\s*:?\s*(\d{1,3})/i) || []).slice(1).find(Boolean);
+    const noName = /^(cost|price|quantity|amount)\b/i.test(t) && !t.replace(/cost|price|quantity|amount|[\d$.,:;\s-]/gi, '').length;
+    const item = { item:t.slice(0, 200), qty:Number(qty) || 1, where:nice(st || store), cost:money.length ? money[money.length - 1] : '', noName };
+    const name = noName && urls.map(fromUrl).find(Boolean);
+    if(name){ item.item = name; item.noName = false; }
+    out.push(item);
+  });
+  return out.slice(0, 80).map(({ noName, fromLink, ...it }) => it);
+}
 function importKind(date, title, desc){
   if(/\bwing\b/i.test(title + ' ' + desc)) return 'wing';
   const d = dow(date);
@@ -2545,12 +2584,14 @@ function importEvents(){
     const h = rows[0].map(x => String(x).trim());
     const find = (re, not) => h.findIndex(x => re.test(x) && !(not && not.test(x)));
     const c = { ts:find(/timestamp|submitted/i), title:find(/title|program name|event name/i), date:find(/date/i, /timestamp/i), time:find(/time/i, /timestamp/i),
-      where:find(/location|where/i), name:find(/your name|^name/i), email:find(/e-?mail/i), collab:find(/collab/i), desc:find(/descri/i) };
+      where:find(/location|where/i), name:find(/your name|^name/i), email:find(/e-?mail/i), collab:find(/collab/i), desc:find(/descri/i),
+      goals:find(/goal|outcome|objective/i, /descri/i), shop:find(/shopping|supplies|cost|budget/i) };
     if(c.date < 0 || c.title < 0){ toast('Couldn\'t find a date and a title column in that sheet.', true); return; }
     const cell = (r, k) => c[k] >= 0 ? String(r[c[k]] || '').trim() : '';
     const items = rows.slice(1).map((r, i) => {
       const date = importDate(cell(r, 'date'), cell(r, 'ts')), title = cell(r, 'title').replace(/\s+/g, ' ');
       return { i, date, title, time:importTime(cell(r, 'time')), where:cell(r, 'where'), raw:cell(r, 'date'),
+        form:{ at:cell(r, 'ts'), by:cell(r, 'name').replace(/\s+/g, ' '), description:cell(r, 'desc'), goals:cell(r, 'goals'), collaborators:cell(r, 'collab'), shopping:importShopping(cell(r, 'shop')) },
         cfs: importCfs([cell(r, 'name'), cell(r, 'collab')].join(' , '), cell(r, 'email')),
         type: date ? importKind(date, title, cell(r, 'desc')) : 'wing', q: date ? quarterOfDate(date) : null };
     }).filter(x => x.title || x.date).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
@@ -2575,21 +2616,32 @@ function importEvents(){
         let filled = 0, added = 0;
         picked.forEach(x => {
           // Each row is a program form the CF already sent, so the form counts as received.
-          const data = { title:x.title, time:x.time || (CONFIG.EVENT_TYPES[x.type] || {}).time || '', cfs:x.cfs, notes:x.where, custom:true, date:x.date, week:weekOf(q, x.date), formManual:'yes' };
+          const data = { title:x.title, time:x.time || (CONFIG.EVENT_TYPES[x.type] || {}).time || '', cfs:x.cfs, notes:(S.demo || (S.backend || 0) >= 13) ? '' : x.where, custom:true, date:x.date, week:weekOf(q, x.date), formManual:'yes' };
+          // The same event imported before (same date and title) is updated, not added again.
+          const same = evs.find(e => e.date === x.date && (e.title || '').trim().toLowerCase() === x.title.toLowerCase() && !e._imp);
+          if(same){ Object.assign(same, data, { type:x.type, _imp:true }); x.eventId = same.id; return; }
           // An empty Monday Night Dessert / Wellness Wednesday already on that date gets this one's details.
           const slot = x.type !== 'wing' && evs.find(e => e.type === x.type && e.date === x.date && !e.title && !(e.cfs || []).length && !e._imp);
-          if(slot){ Object.assign(slot, data, { _imp:true }); filled++; return; }
+          if(slot){ Object.assign(slot, data, { _imp:true }); x.eventId = slot.id; filled++; return; }
           const id = `${q.id}-x${importId(x.date + '|' + x.title)}`;
           const old = evs.find(e => e.id === id);
           if(old) Object.assign(old, data, { type:x.type });
           else { evs.push({ id, quarterId:q.id, type:x.type, ...data, _imp:true }); added++; }
+          x.eventId = id;
         });
         evs.forEach(e => delete e._imp);
         evs.sort(byDate);
         await api('saveQuarter', { quarter:q, events:evs });
         S.quarters = S.quarters.filter(x => x.id !== q.id).concat([q]); S.events = S.events.filter(e => e.quarterId !== q.id).concat(evs.map(normEvent));
+        // Each row's answers (description, goals, shopping list) become the event's program form, already approved.
+        const forms = picked.map(x => ({ eventId:x.eventId, title:x.title, time:x.time, location:x.where, ...x.form }));
+        let formsNote = '';
+        if(S.demo || (S.backend || 0) >= 13){
+          try{ await api('importForms', { forms }); await load(); }
+          catch(err){ formsNote = ` Their program forms didn't save: ${err.message}`; }
+        } else formsNote = ' To bring in their shopping lists and descriptions too, update the Apps Script (Settings shows how), then import the file again.';
         S.quarterId = q.id; LS.set('ep_quarter', q.id); S.tab = 'schedule'; render();
-        toast(`${picked.length} event${picked.length === 1 ? '' : 's'} imported into ${q.name}`);
+        toast(`${picked.length} event${picked.length === 1 ? '' : 's'} imported into ${q.name}.${formsNote}`, !!formsNote);
       }});
     const draw = () => {
       const q = qChoices.find(x => x.id === qid);
@@ -2598,8 +2650,8 @@ function importEvents(){
       items.forEach(x => { x.inQ = inside(x); x.dupe = x.inQ && existing.some(e => e.date === x.date && (e.title || '').trim().toLowerCase() === x.title.toLowerCase()); });
       const inQ = items.filter(x => x.inQ), out = items.filter(x => !x.inQ);
       $('#impList', m).innerHTML = `<div style="overflow-x:auto"><table class="grid" style="font-size:14px;min-width:720px"><thead><tr><th></th><th>Date</th><th>Event</th><th>Kind</th><th>Time</th><th>CFs</th></tr></thead><tbody>
-        ${inQ.map(x => `<tr><td><input type="checkbox" id="imp-${x.i}" ${x.dupe ? '' : 'checked'}></td><td style="white-space:nowrap">${esc(fmtDate(x.date))}</td>
-          <td><b>${esc(x.title || '(no title)')}</b>${x.where ? `<div class="muted" style="font-size:12px">${esc(x.where)}</div>` : ''}${x.dupe ? '<div class="muted" style="font-size:12px">Already on the site</div>' : ''}</td>
+        ${inQ.map(x => `<tr><td><input type="checkbox" id="imp-${x.i}" checked></td><td style="white-space:nowrap">${esc(fmtDate(x.date))}</td>
+          <td><b>${esc(x.title || '(no title)')}</b>${x.where ? `<div class="muted" style="font-size:12px">${esc(x.where)}</div>` : ''}${x.form.shopping.length ? `<div class="muted" style="font-size:12px">${x.form.shopping.length} shopping item${x.form.shopping.length === 1 ? '' : 's'}</div>` : ''}${x.dupe ? '<div class="muted" style="font-size:12px">Already on the site: updates it</div>' : ''}</td>
           <td><select id="impT-${x.i}" style="min-width:170px">${Object.entries(kinds).map(([k, n]) => `<option value="${k}" ${x.type === k ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
           <td style="white-space:nowrap">${esc(x.time)}</td><td>${x.cfs.length ? esc(x.cfs.join(', ')) : '<span class="muted">—</span>'}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No rows have dates in ${esc(q.name)}.</td></tr>`}
         </tbody></table></div>
