@@ -329,8 +329,8 @@
   .wingrow{border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 6px;align-items:center;border-top:1px solid var(--line)}
   .wingrow .ws{display:none} .wingrow .tick{margin:0}
   .events{position:relative;gap:12px}
-  .events .ev{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto}
-  .ev .edate{font-size:13px;font-weight:600;color:var(--muted);margin:1px 0 3px} .ev.now .edate{color:var(--brand)} .edate .thisweek{margin:0 0 0 4px;vertical-align:1px}
+  .events .ev{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto}
+  .ev .edate{font-size:13px;font-weight:600;color:var(--muted);margin:1px 0 3px} .ev .ev-cfs{margin-top:6px} .ev.now .edate{color:var(--brand)} .edate .thisweek{margin:0 0 0 4px;vertical-align:1px}
   .events .ev .emeta{font-size:12px} .events .ev .pfile{display:none}
   .events > .card.empty{margin-left:0}
   @media (max-width:900px){ .events .ev{grid-template-columns:minmax(0,1fr) auto} }
@@ -2309,8 +2309,7 @@ function evCard(e){
   return `<div class="card ev ${tw ? 'now' : ''} ${e.date < todayStr() ? 'past' : ''}" id="ev-${esc(e.id)}" data-id="${esc(e.id)}">
     <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span>${e.type === 'wing' && e.cfs.length > 1 ? ` <span class="groupbadge">Group · ${e.cfs.length} CFs pooling</span>` : ''}<a class="ename evlink" href="#event=${encodeURIComponent(e.id)}" data-open="${esc(e.id)}" title="Open this event's page">${esc(eventName(e))}</a>
       <div class="edate">${esc(fmtDate(e.date))}${e.week ? ` · Week ${e.week}` : ''}${tw ? ' <span class="thisweek">This week</span>' : ''}</div>
-      <div class="emeta">${[kindLine(e), e.custom ? e.time : '', t.note].filter(Boolean).map(esc).join(' · ')}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes && !(e.type === 'wing' && e.notes === 'Group wing social') ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
-    <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it in Settings → CFs')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
+      <div class="cfs ev-cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it in Settings → CFs')}">${esc(n)}</span>`).join('') : '<span class="none">No CFs assigned</span>'}</div></div>
     <div class="info poster"><div class="lbl">Poster</div>
       <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
       ${!pd && f.posterFile && f.posterFile.id !== e.formPosterId ? `<div class="sub" style="color:#b45309">The form has a poster, but the site couldn't open the file.</div>` : ''}
