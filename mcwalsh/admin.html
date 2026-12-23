@@ -140,6 +140,9 @@
   .ev{display:grid;grid-template-columns:118px 1.25fr 1.2fr 1fr 1.15fr auto;gap:14px;align-items:start;padding:14px 16px;position:relative}
   .ev.flash{outline:3px solid #f0b429;outline-offset:2px}
   .ev.drag{outline:2px dashed var(--brand);outline-offset:-4px;background:#fff8f8}
+  .drophint{font-size:12px;color:var(--muted);margin-top:4px}
+  .ev .poster{position:relative} .ev .poster .dropmsg{display:none}
+  .ev.drag .poster .dropmsg{display:grid;place-items:center;position:absolute;inset:-6px;border:2px dashed var(--brand);border-radius:10px;background:#fff1f2;color:var(--brand);font-weight:700;font-size:14px;z-index:2;pointer-events:none}
   .date .d{font-weight:700;font-size:16px}
   .date .w{color:var(--muted);font-size:13px;margin-top:2px}
   .etype{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:2px 7px;border-radius:5px}
@@ -2320,7 +2323,7 @@ function evCard(e){
       ${!pd && f.posterFile && f.posterFile.id !== e.formPosterId ? `<div class="sub" style="color:#b45309">The form has a poster, but the site couldn't open the file.</div>` : ''}
       ${pd && e.posterFrom === 'form' && !e.posterMime ? `<div class="sub" style="color:#b45309">Can't be opened by the site yet, so it won't be in the printable PDF. See the note at the top.</div>` : ''}
       ${pd ? `<div class="sub pfile">${e.posterFrom === 'form' ? 'From the form' + (e.posterBy ? ' ('+esc(e.posterBy)+')' : '') + ' · ' : (e.posterBy ? 'From '+esc(e.posterBy)+' · ' : '')}${esc(e.posterName||'')}</div>` : ''}
-      <div class="rowbtns">${pd ? `<button class="btn small" data-act="view">View</button><button class="btn small" data-act="upload">Replace</button><button class="btn small ghost danger" data-act="rmposter">Remove</button>` : `<button class="btn small" data-act="upload">Upload poster</button>`}</div></div>
+      <div class="rowbtns">${pd ? `<button class="btn small" data-act="view">View</button><button class="btn small" data-act="upload">Replace</button><button class="btn small ghost danger" data-act="rmposter">Remove</button>` : `<button class="btn small" data-act="upload">Upload poster</button>`}</div>${pd ? '' : '<div class="drophint">or drag a file here</div>'}<div class="dropmsg">Drop to ${pd ? 'replace the poster' : 'upload'}</div></div>
     <div class="info"><div class="lbl">Program form</div>
       <div class="status ${fd?'yes':'no'}"><span class="tick ${fd?'yes':'no'}">✓</span>${fd ? (e.formManual==='yes' && !(f.responses||[]).length ? 'Marked received' : 'Submitted') : 'Not yet'}</div>
       ${reviewPill(e)}
@@ -2340,6 +2343,8 @@ addEventListener('popstate', () => {
   if(S.loaded) render();
 });
 { const m = location.hash.match(/^#event=(.+)$/); if(m){ S.eventId = decodeURIComponent(m[1]); S.tab = 'event'; } }
+// A file dropped next to a card (not on it) is ignored instead of the browser opening it in place of the site.
+['dragover', 'drop'].forEach(t => window.addEventListener(t, ev => { if(ev.dataTransfer && [...ev.dataTransfer.types].includes('Files') && !(ev.target.closest && ev.target.closest('.ev'))) ev.preventDefault(); }));
 // Any event name on any tab opens that event's page (Ctrl/Cmd-click opens it in a new tab).
 document.addEventListener('click', ev => {
   const a = ev.target.closest && ev.target.closest('[data-open]');
@@ -2523,8 +2528,8 @@ function wireCard(card){
     }
   });
   input.onchange = () => { if(input.files[0]) uploadPoster(ev(), input.files[0], card); };
-  card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag'); });
-  card.addEventListener('dragleave', () => card.classList.remove('drag'));
+  card.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; card.classList.add('drag'); });
+  card.addEventListener('dragleave', e => { if(!card.contains(e.relatedTarget)) card.classList.remove('drag'); });
   card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drag'); const f = e.dataTransfer.files[0]; if(f) uploadPoster(ev(), f, card); });
 }
 async function guarded(btn, fn){
