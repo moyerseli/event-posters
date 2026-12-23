@@ -1931,8 +1931,8 @@ function renderSchedule(){
   const q = S.quarters.find(x => x.id === S.quarterId);
   if(!q){
     body.innerHTML = `<div class="card empty"><h3>No quarters yet</h3><p>Add a quarter to build its event schedule.</p>
-      ${isAdmin() ? `<button class="btn primary" id="starter">Load starter schedule (Winter 2027${CONFIG.STARTER.cfs.length ? ' + ' + CONFIG.STARTER.cfs.length + ' CFs' : ''})</button> <button class="btn" id="addQ">+ Add a quarter</button>` : '<p>Ask your admin to set up the schedule.</p>'}</div>`;
-    if(isAdmin()){ $('#starter').onclick = loadStarter; $('#addQ').onclick = () => openQuarter(); }
+      ${isAdmin() ? `<button class="btn primary" id="starter">Load starter schedule (Winter 2027${CONFIG.STARTER.cfs.length ? ' + ' + CONFIG.STARTER.cfs.length + ' CFs' : ''})</button> <button class="btn" id="addQ">+ Add a quarter</button> <button class="btn" id="impEv">⬆ Import events</button>` : '<p>Ask your admin to set up the schedule.</p>'}</div>`;
+    if(isAdmin()){ $('#starter').onclick = loadStarter; $('#addQ').onclick = () => openQuarter(); $('#impEv').onclick = importEvents; }
     return;
   }
   const all = quarterEvents();
@@ -1947,7 +1947,7 @@ function renderSchedule(){
       <div class="progress"><span>Posters <b class="count">${pc}/${all.length}</b></span><span>Forms <b class="count">${fc}/${all.length}</b></span></div>
       <div class="acts2">
         <button class="btn small primary" id="pdfBtn" title="Printable PDF of this quarter's posters">⬇ Print posters</button>
-        ${isAdmin() ? `<button class="btn small" id="addEv">+ Event</button>` : ''}
+        ${isAdmin() ? `<button class="btn small" id="addEv">+ Event</button><button class="btn small" id="impEv" title="Add past events from an .xlsx or .csv, like the old Google Form's responses">⬆ Import</button>` : ''}
         ${(S.posterFolders||{})[q.id] ? `<a class="btn small" href="${esc(S.posterFolders[q.id])}" target="_blank" rel="noopener" title="${esc(q.name)} posters in Google Drive">📁 Drive</a>` : ''}
       </div>
     </div>
@@ -1960,7 +1960,7 @@ function renderSchedule(){
     const el = document.getElementById('ev-' + r.dataset.wing); if(el){ el.scrollIntoView({ block:'center', behavior:'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2500); }
   });
   $('#pdfBtn').onclick = () => makePdf(all);
-  if(isAdmin()){ $('#addEv').onclick = () => openEvent(null); }
+  if(isAdmin()){ $('#addEv').onclick = () => openEvent(null); $('#impEv').onclick = importEvents; }
   body.querySelectorAll('.ev').forEach(card => wireCard(card));
   // Jump to this week's events the first time a current quarter is shown.
   if(now.state === 'during' && !S._scrolled && !new URLSearchParams(location.search).get('event')){
@@ -2119,6 +2119,196 @@ function openModal({ title, body, ok, onOk, danger, onDanger, wide }){
 }
 function checkGroup(root){ root.querySelectorAll('label').forEach(l => { const i = l.querySelector('input'); l.classList.toggle('on', i.checked); i.onchange = () => l.classList.toggle('on', i.checked); }); }
 
+/* ---------------- Import past events from a spreadsheet (e.g. the old Google Form's responses) ----------------
+   Reads an .xlsx or .csv in the browser, guesses the columns (title, date, time, location, name, collaborators),
+   and adds each row as an event in the quarter its date falls in. Mondays are Monday Night Desserts, Wednesdays
+   Wellness Wednesdays, any other day (or a row that says "wing") a wing social; staff can change any of them first. */
+async function unzipFiles(buf, want){
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), out = {};
+  let eocd = -1;
+  for(let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--){ if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; } }
+  if(eocd < 0) throw new Error('That file isn\'t a readable .xlsx. Save it as .xlsx or .csv and try again.');
+  let p = dv.getUint32(eocd + 16, true); const n = dv.getUint16(eocd + 10, true);
+  for(let k = 0; k < n; k++){
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true),
+      el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+    p += 46 + nl + el + cl;
+    if(!want(name)) continue;
+    const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = u8.subarray(start, start + size);
+    if(method === 0) out[name] = new TextDecoder().decode(raw);
+    else if(method === 8){
+      if(typeof DecompressionStream === 'undefined') throw new Error('This browser can\'t open .xlsx files. Save the sheet as .csv and upload that.');
+      out[name] = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    }
+  }
+  return out;
+}
+// The first sheet of an .xlsx as rows of cells. Excel dates come back as 'YYYY-MM-DD HH:MM' text.
+async function xlsxRows(buf){
+  const f = await unzipFiles(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/[^/]+\.xml)$/.test(n));
+  const xml = s => new DOMParser().parseFromString(s || '<x/>', 'application/xml');
+  const tag = (el, t) => [...el.getElementsByTagNameNS('*', t)];
+  const strings = tag(xml(f['xl/sharedStrings.xml']), 'si').map(si => tag(si, 't').map(t => t.textContent).join(''));
+  // Which cell styles are dates (built-in formats 14-22 and 45-47, or a custom format with d/m/y in it).
+  const st = xml(f['xl/styles.xml']), custom = {};
+  tag(st, 'numFmt').forEach(n => custom[n.getAttribute('numFmtId')] = n.getAttribute('formatCode') || '');
+  const xfs = tag(st, 'cellXfs')[0] ? tag(tag(st, 'cellXfs')[0], 'xf') : [];
+  const isDateStyle = xfs.map(x => { const id = Number(x.getAttribute('numFmtId') || 0);
+    return (id >= 14 && id <= 22) || (id >= 45 && id <= 47) || (custom[id] != null && /[dmy]/i.test(custom[id].replace(/"[^"]*"|\[[^\]]*\]/g, ''))); });
+  // The first sheet in the workbook's order.
+  const wb = xml(f['xl/workbook.xml']), firstSheet = tag(wb, 'sheet')[0];
+  let path = Object.keys(f).filter(k => k.startsWith('xl/worksheets/')).sort()[0];
+  if(firstSheet){
+    const rid = firstSheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || firstSheet.getAttribute('r:id');
+    const rel = tag(xml(f['xl/_rels/workbook.xml.rels']), 'Relationship').find(r => r.getAttribute('Id') === rid);
+    if(rel){ const t = rel.getAttribute('Target').replace(/^\/?(xl\/)?/, 'xl/'); if(f[t]) path = t; }
+  }
+  if(!path) throw new Error('No sheet found in that file.');
+  const colIdx = ref => { let c = 0; for(const ch of ref.replace(/\d+/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+  const serial = v => { const ms = Math.round((v - 25569) * 86400000), d = new Date(ms), iso = d.toISOString();
+    return v % 1 ? iso.slice(0, 10) + ' ' + iso.slice(11, 16) : iso.slice(0, 10); };
+  return tag(xml(f[path]), 'row').map(r => {
+    const row = [];
+    tag(r, 'c').forEach(c => {
+      const t = c.getAttribute('t'), v = tag(c, 'v')[0], s = Number(c.getAttribute('s') || 0);
+      let val = '';
+      if(t === 's') val = strings[Number(v && v.textContent)] || '';
+      else if(t === 'inlineStr') val = tag(c, 't').map(x => x.textContent).join('');
+      else if(v){ val = v.textContent; if(t !== 'str' && t !== 'b' && t !== 'e' && isDateStyle[s] && !isNaN(val)) val = serial(Number(val)); }
+      row[colIdx(c.getAttribute('r') || 'A1')] = val;
+    });
+    return [...row].map(x => x == null ? '' : String(x));
+  }).filter(r => r.some(x => x.trim()));
+}
+// '9/30/2026', '2026-09-30 00:00', 'Sep 30, 2026' → '2026-09-30'. A year typed wrong (2006) or a date long before
+// the response was sent is fixed using the response's timestamp.
+function importDate(text, sentOn){
+  const s = String(text || '').trim(); let y, m, d, mt;
+  if((mt = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) [y, m, d] = [+mt[1], +mt[2], +mt[3]];
+  else if((mt = s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/))) [m, d, y] = [+mt[1], +mt[2], mt[3] ? +(mt[3].length === 2 ? '20' + mt[3] : mt[3]) : 0];
+  else { const t = Date.parse(s); if(isNaN(t)) return ''; const dt = new Date(t); [y, m, d] = [dt.getFullYear(), dt.getMonth() + 1, dt.getDate()]; }
+  if(!m || !d || m > 12 || d > 31) return '';
+  const sentY = isDate(String(sentOn).slice(0, 10)) ? +String(sentOn).slice(0, 4) : new Date().getFullYear();
+  if(!y || Math.abs(y - sentY) > 1) y = sentY;
+  let out = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  if(isDate(String(sentOn).slice(0, 10)) && out < addDays(String(sentOn).slice(0, 10), -60)) out = (y + 1) + out.slice(4);
+  return isDate(out) ? out : '';
+}
+// '7:30pm' → '7:30 PM', '8-9:30PM' → '8–9:30 PM', '7:30' → '7:30 PM' (events here are in the evening unless it says AM).
+function importTime(text){
+  let s = String(text || '').trim().replace(/\s+/g, ' ');
+  if(!s) return '';
+  if(/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(s)){ const [h, mi] = s.slice(11).split(':').map(Number); return `${h % 12 || 12}:${String(mi).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
+  s = s.replace(/\s*(a|p)\.?\s*m\.?/gi, (x, a) => ' ' + a.toUpperCase() + 'M').replace(/\s*[-–]\s*/g, '–').trim();
+  if(!/[AP]M/.test(s) && /^\d{1,2}(:\d\d)?(–\d{1,2}(:\d\d)?)?$/.test(s)) s += ' PM';
+  return s.replace(/(\d)([AP]M)/, '$1 $2');
+}
+// CFs named in "Your name" and "Collaborators" ("Arpitha Mamidi and Elijah Moyers", "CF Kennedy and CF Mia"),
+// matched to the CF list by first name or a nickname that starts the same way (Eli/Elijah, Viggy/Vignesh, Kenna/Kennedy).
+function importCfs(text, email){
+  const names = S.cfs.map(c => c.name), found = [];
+  const byMail = email && S.cfs.find(c => c.email && c.email.toLowerCase() === String(email).trim().toLowerCase());
+  if(byMail) found.push(byMail.name);
+  const words = String(text || '').split(/[^A-Za-zÀ-ÿ'’-]+/).filter(w => w.length >= 3);
+  const pre = (a, b) => { let i = 0; while(i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
+  words.forEach(w => {
+    const lw = w.toLowerCase();
+    let best = '', bestN = 0;
+    names.forEach(n => { const ln = n.toLowerCase(); const k = pre(lw, ln); const full = lw === ln;
+      if((full || (k >= 3 && (k >= Math.min(ln.length, lw.length) - 2 || k >= 4))) && (full ? 99 : k) > bestN){ best = n; bestN = full ? 99 : k; } });
+    if(best && !found.includes(best)) found.push(best);
+  });
+  return found;
+}
+function importKind(date, title, desc){
+  if(/\bwing\b/i.test(title + ' ' + desc)) return 'wing';
+  const d = dow(date);
+  return d === 1 ? 'mnd' : d === 3 ? 'ww' : 'wing';
+}
+function quarterOfDate(date){
+  const all = [...S.quarters, ...CONFIG.PRESETS.filter(p => !S.quarters.find(q => q.id === p.id))];
+  // Classes, plus finals week and the weekend before classes.
+  return all.find(q => date >= addDays(q.start, -3) && date <= addDays(q.end, 9)) || null;
+}
+function importEvents(){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  inp.onchange = async () => {
+    const file = inp.files[0]; if(!file) return;
+    let rows;
+    try{ rows = /\.xlsx$/i.test(file.name) ? await xlsxRows(await file.arrayBuffer()) : parseCsv(await file.text()); }
+    catch(err){ toast(err.message, true); return; }
+    if(rows.length < 2){ toast('That sheet has no rows under the headers.', true); return; }
+    const h = rows[0].map(x => String(x).trim());
+    const find = (re, not) => h.findIndex(x => re.test(x) && !(not && not.test(x)));
+    const c = { ts:find(/timestamp|submitted/i), title:find(/title|program name|event name/i), date:find(/date/i, /timestamp/i), time:find(/time/i, /timestamp/i),
+      where:find(/location|where/i), name:find(/your name|^name/i), email:find(/e-?mail/i), collab:find(/collab/i), desc:find(/descri/i) };
+    if(c.date < 0 || c.title < 0){ toast('Couldn\'t find a date and a title column in that sheet.', true); return; }
+    const cell = (r, k) => c[k] >= 0 ? String(r[c[k]] || '').trim() : '';
+    const items = rows.slice(1).map((r, i) => {
+      const date = importDate(cell(r, 'date'), cell(r, 'ts')), title = cell(r, 'title').replace(/\s+/g, ' ');
+      return { i, date, title, time:importTime(cell(r, 'time')), where:cell(r, 'where'), raw:cell(r, 'date'),
+        cfs: importCfs([cell(r, 'name'), cell(r, 'collab')].join(' , '), cell(r, 'email')),
+        type: date ? importKind(date, title, cell(r, 'desc')) : 'wing', q: date ? quarterOfDate(date) : null };
+    }).filter(x => x.title || x.date).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+    // The quarter most rows fall in (staff can pick another).
+    const counts = {}; items.forEach(x => { if(x.q) counts[x.q.id] = (counts[x.q.id] || 0) + 1; });
+    const qChoices = [...S.quarters, ...CONFIG.PRESETS.filter(p => !S.quarters.find(q => q.id === p.id))].sort((a, b) => a.start.localeCompare(b.start));
+    let qid = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || S.quarterId;
+    const kinds = { mnd:'Monday Night Dessert', ww:'Wellness Wednesday', wing:'Wing Social' };
+    const m = openModal({ title:'Import events', ok:'Import', wide:true, body:`
+      <p style="margin-top:0">From <b>${esc(file.name)}</b>. Check each event's kind and CFs, then import. You can edit any event afterwards on the Schedule tab.</p>
+      <div class="field"><label>Add them to</label><select id="impQ">${qChoices.map(q => `<option value="${esc(q.id)}">${esc(q.name)}${S.quarters.find(x => x.id === q.id) ? '' : ' (new quarter)'}</option>`).join('')}</select></div>
+      <div id="impList"></div>`,
+      onOk: async () => {
+        const q0 = qChoices.find(q => q.id === qid);
+        const picked = items.filter(x => x.inQ && $(`#imp-${x.i}`, m) && $(`#imp-${x.i}`, m).checked);
+        if(!picked.length){ toast('Nothing ticked to import.', true); return false; }
+        picked.forEach(x => { x.type = $(`#impT-${x.i}`, m).value; });
+        const isNewQ = !S.quarters.find(q => q.id === q0.id);
+        // A quarter made just for the import has only the imported events (no empty Monday/Wednesday slots).
+        const q = isNewQ ? { ...JSON.parse(JSON.stringify(q0)), rules: Object.fromEntries(Object.keys(CONFIG.EVENT_TYPES).map(k => [k, { enabled:false, weeks:[], time:CONFIG.EVENT_TYPES[k].time }])) } : q0;
+        const evs = S.events.filter(e => e.quarterId === q.id).map(e => ({ ...e }));
+        let filled = 0, added = 0;
+        picked.forEach(x => {
+          // Each row is a program form the CF already sent, so the form counts as received.
+          const data = { title:x.title, time:x.time || (CONFIG.EVENT_TYPES[x.type] || {}).time || '', cfs:x.cfs, notes:x.where, custom:true, date:x.date, week:weekOf(q, x.date), formManual:'yes' };
+          // An empty Monday Night Dessert / Wellness Wednesday already on that date gets this one's details.
+          const slot = x.type !== 'wing' && evs.find(e => e.type === x.type && e.date === x.date && !e.title && !(e.cfs || []).length && !e._imp);
+          if(slot){ Object.assign(slot, data, { _imp:true }); filled++; return; }
+          const id = `${q.id}-x${importId(x.date + '|' + x.title)}`;
+          const old = evs.find(e => e.id === id);
+          if(old) Object.assign(old, data, { type:x.type });
+          else { evs.push({ id, quarterId:q.id, type:x.type, ...data, _imp:true }); added++; }
+        });
+        evs.forEach(e => delete e._imp);
+        evs.sort(byDate);
+        await api('saveQuarter', { quarter:q, events:evs });
+        S.quarters = S.quarters.filter(x => x.id !== q.id).concat([q]); S.events = S.events.filter(e => e.quarterId !== q.id).concat(evs.map(normEvent));
+        S.quarterId = q.id; LS.set('ep_quarter', q.id); S.tab = 'schedule'; render();
+        toast(`${picked.length} event${picked.length === 1 ? '' : 's'} imported into ${q.name}`);
+      }});
+    const draw = () => {
+      const q = qChoices.find(x => x.id === qid);
+      const inside = x => x.date && x.date >= addDays(q.start, -3) && x.date <= addDays(q.end, 9);
+      const existing = S.events.filter(e => e.quarterId === q.id);
+      items.forEach(x => { x.inQ = inside(x); x.dupe = x.inQ && existing.some(e => e.date === x.date && (e.title || '').trim().toLowerCase() === x.title.toLowerCase()); });
+      const inQ = items.filter(x => x.inQ), out = items.filter(x => !x.inQ);
+      $('#impList', m).innerHTML = `<div style="overflow-x:auto"><table class="grid" style="font-size:14px;min-width:720px"><thead><tr><th></th><th>Date</th><th>Event</th><th>Kind</th><th>Time</th><th>CFs</th></tr></thead><tbody>
+        ${inQ.map(x => `<tr><td><input type="checkbox" id="imp-${x.i}" ${x.dupe ? '' : 'checked'}></td><td style="white-space:nowrap">${esc(fmtDate(x.date))}</td>
+          <td><b>${esc(x.title || '(no title)')}</b>${x.where ? `<div class="muted" style="font-size:12px">${esc(x.where)}</div>` : ''}${x.dupe ? '<div class="muted" style="font-size:12px">Already on the site</div>' : ''}</td>
+          <td><select id="impT-${x.i}" style="min-width:170px">${Object.entries(kinds).map(([k, n]) => `<option value="${k}" ${x.type === k ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
+          <td style="white-space:nowrap">${esc(x.time)}</td><td>${x.cfs.length ? esc(x.cfs.join(', ')) : '<span class="muted">—</span>'}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No rows have dates in ${esc(q.name)}.</td></tr>`}
+        </tbody></table></div>
+        ${out.length ? `<p class="muted" style="font-size:13px;margin-bottom:0">Not in ${esc(q.name)}, so not imported: ${out.map(x => `${esc(x.title || '(no title)')} (${x.date ? esc(fmtDate(x.date)) : 'no date: ' + esc(x.raw || 'blank')})`).join('; ')}.</p>` : ''}`;
+    };
+    $('#impQ', m).value = qid; $('#impQ', m).onchange = e => { qid = e.target.value; draw(); };
+    draw();
+  };
+  inp.click();
+}
+function importId(s){ let h = 2166136261; for(const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h.toString(36); }
+
 /* ---------------- Event editor ---------------- */
 function openEvent(e){
   const isNew = !e, q = S.quarters.find(x=>x.id===S.quarterId);
@@ -2203,8 +2393,8 @@ function renderQuarters(){
     <table class="grid"><thead><tr><th>Quarter</th><th>Classes</th><th>Weeks</th><th>Now</th><th>Events</th><th>Holidays</th><th></th></tr></thead><tbody>
     ${qs.map(q => `<tr><td><b>${esc(q.name)}</b></td><td>${fmtDate(q.start)} – ${fmtDate(q.end)}</td><td>${quarterWeeks(q)}</td><td style="font-size:13px">${(n => n.state==='during' ? `<b>Week ${n.week}</b>` : n.state==='before' ? `Starts in ${n.days} day${n.days===1?'':'s'}` : n.state==='finals' ? 'Finals week' : 'Over')(quarterNow(q))}</td><td>${S.events.filter(e=>e.quarterId===q.id).length}</td>
       <td style="font-size:13px">${(q.holidays||[]).map(h => esc(h.label)).join(', ') || '—'}</td><td style="text-align:right"><button class="btn small" data-q="${esc(q.id)}">Edit</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No quarters yet.</td></tr>'}
-    </tbody></table><div class="toolbar" style="margin-top:12px"><button class="btn primary" id="addQ">+ Add a quarter</button></div></div>`;
-  $('#addQ').onclick = () => openQuarter();
+    </tbody></table><div class="toolbar" style="margin-top:12px"><button class="btn primary" id="addQ">+ Add a quarter</button> <button class="btn" id="impEv" title="Add past events from an .xlsx or .csv, like the old Google Form's responses">⬆ Import events</button></div></div>`;
+  $('#addQ').onclick = () => openQuarter(); $('#impEv').onclick = importEvents;
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => openQuarter(S.quarters.find(q=>q.id===b.dataset.q)));
 }
 function slug(s){ return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
