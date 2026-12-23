@@ -358,6 +358,9 @@
   .evp-sec{padding:20px 24px;margin-top:14px} .evp-sec h3{margin:0 0 4px;font-size:19px} .evp-sechead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
   .evp-q{margin-top:16px} .evp-q h4{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)} .evp-q p{margin:0;white-space:pre-line;line-height:1.5} .evp-q ul{margin:0;padding-left:20px;line-height:1.5}
   .evp-shop{width:100%;font-size:14px} .evp-shop td{vertical-align:top} .evp-shop .muted{font-size:12px} .evp-shop tfoot td{border-top:2px solid var(--line)}
+  .evp-shophead{display:flex;align-items:center;gap:10px;margin-bottom:4px} .evp-shophead h4{margin:0}
+  .evp-edit input{width:100%;box-sizing:border-box;padding:6px 8px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--card,#fff)}
+  .evp-edit td{padding:5px 6px} .evp-edacts{display:flex;gap:8px;margin-top:10px;align-items:center}
   .evp-over{color:#b42318} .evp-note{font-size:12px;margin:6px 0 0} .evp-list{margin:0;padding-left:20px;line-height:1.6}
   .evp-older{margin-top:16px} .evp-older summary{cursor:pointer;font-weight:600} .evp-post{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)} .evp-post:first-of-type{border-top:0;padding-top:0}
   @media (max-width:640px){ .evp-head,.evp-sec{padding:16px} .evp-head h2{font-size:23px} .evp-shop th:nth-child(3),.evp-shop td:nth-child(3){display:none} }
@@ -711,6 +714,7 @@ async function demoApi(action, p){
         'clear cups and spoons': { at, walmart:[P('walmart','Clear Plastic Dessert Cups with Spoons, 50 ct',9.97)], amazon:[P('amazon','50 Pack 9 oz Clear Dessert Cups with Spoons',11.99)] },
         'napkins': { at, walmart:[P('walmart','Great Value Everyday Napkins, 250 ct',2.97)], amazon:[] } };
       const aisles = { '101': { aisle:'A14', store:'Sample Supercenter' }, '103': { aisle:'B7', store:'Sample Supercenter' }, '104': { aisle:'H22', store:'Sample Supercenter' }, '105': { aisle:'B3', store:'Sample Supercenter' } };
+      Object.entries(s.shopEdits || {}).forEach(([id, items]) => { const r = (forms[id] && forms[id].responses || [])[0]; if(r){ r.items = items; r.fields = { ...r.fields, shopping: items.map(i => i.item + (i.qty > 1 ? ' x' + i.qty : '') + (i.where || i.cost ? ' — ' + [i.where, i.cost && 'about $' + i.cost].filter(Boolean).join(', ') : '')) }; r.staffEdit = 'earlier'; } });
       Object.keys(forms).forEach(id => { if((forms[id].responses||[]).length) forms[id].review = (s.approvals||{})[id] || { status:'pending' }; });
       return ok({ role:'admin', demo:true, quarters:s.quarters, events:s.events, cfs:s.cfs, forms, shopping: { picks:(s.shopping||{}).picks||{}, prices, aisles }, post: demoPost(s), reviews: s.reviews || {},
         checkins: (s.att && s.att.attendance || []).reduce((m, a) => (m[a.eventId] = (m[a.eventId] || 0) + 1, m), {}) , settings: { ...s.settings, attCodeSet: !!(s.att && s.att.code) } });
@@ -731,6 +735,7 @@ async function demoApi(action, p){
       demoSave(s); return ok();
     }
     case 'saveSettings': s.settings = { ...s.settings, ...p.settings }; demoSave(s); return ok();
+    case 'saveShopList': { s.shopEdits = s.shopEdits || {}; if(p.items) s.shopEdits[p.eventId] = p.items; else delete s.shopEdits[p.eventId]; demoSave(s); return ok({}); }
     case 'importForms': { s.imported = s.imported || {}; p.forms.forEach(f => { s.imported[f.eventId] = f; s.approvals = s.approvals || {}; s.approvals[f.eventId] = { status:'approved', note:'', by:'', at:new Date().toISOString() }; }); demoSave(s); return ok({ saved:p.forms.length }); }
     case 'setFormManual': { const e = s.events.find(x=>x.id===p.id); if(e) e.formManual = p.value; demoSave(s); return ok(); }
     case 'uploadPoster': {
@@ -2371,19 +2376,65 @@ function renderEventPage(){
       ${block('Description', fl.description)}${block('Goals / learning outcomes', fl.goals)}${block('Collaborators', fl.collaborators)}
       ${FORM_FIELDS.filter(([k]) => !['title','time','location','description','goals','collaborators','shopping'].includes(k) && fl[k]).map(([k, label]) => block(label, fl[k])).join('')}
       ${(r.answers || []).map(([qq, a]) => block(qq, a)).join('')}
-      <div class="evp-q"><h4>Shopping list</h4>${shop}</div>
+      <div class="evp-q" id="evShop"><div class="evp-shophead"><h4>Shopping list</h4>${isAdmin() ? `<button class="btn small" id="evShopEdit">✎ Edit list</button>` : ''}</div>
+        ${r.staffEdit ? `<div class="muted evp-note" style="margin:0 0 6px">Edited by staff${r.staffEdit !== 'just now' && r.staffEdit !== 'earlier' ? ' · ' + esc(r.staffEdit) : ''} · ${isAdmin() ? '<a href="#" id="evShopReset">Go back to the CF\'s list</a>' : ''}</div>` : ''}${shop}</div>
       ${resps.length > 1 ? `<details class="evp-older"><summary>${resps.length - 1} earlier version${resps.length > 2 ? 's' : ''} of this form</summary>${resps.slice(1).map(x => `<div class="resp"><div class="sub">${esc(x.by || '')}${x.at ? ' · ' + esc(x.at) : ''}</div>${Object.entries(x.fields || {}).map(([k, v]) => block((FORM_FIELDS.find(ff => ff[0] === k) || [k, k === 'title' ? 'Program title' : k])[1], v)).join('')}</div>`).join('')}</details>` : ''}
     </div>` : `<div class="card evp-sec"><h3>Program form</h3><p class="muted">${fd ? 'Marked received, but the form itself isn\'t on the site.' : 'No program form yet.'}</p></div>`}
     ${res.rs.length ? `<div class="card evp-sec"><h3>After the event</h3>${res.rs.map(x => `<div class="evp-post"><div class="muted">${esc(x.name || x.cf || '')}${x.at ? ' · ' + esc(x.at) : ''}${x.pillar ? ' · ' + esc(x.pillar) : ''}</div>
         ${POSTK.concat(Object.keys(POST_EXTRA)).filter(k => x.answers[k]).map(k => block(POST_LABELS[k] || POST_EXTRA[k], x.answers[k])).join('')}</div>`).join('')}</div>` : ''}
   </div>`;
   $('#evBack').onclick = closeEventPage;
+  if($('#evShopEdit')) $('#evShopEdit').onclick = () => editShopList(e, r, items, lines);
+  if($('#evShopReset')) $('#evShopReset').onclick = async ev => { ev.preventDefault(); if(!confirmTwice(ev.target, 'Click again to undo your edits')) return; await saveShopList(e, null); };
   if($('#evPoster')) $('#evPoster').onclick = () => openPoster(e);
   if($('#evEdit')) $('#evEdit').onclick = () => openEvent(e);
   if($('#evAp')) $('#evAp').onclick = () => { S.apFilter = rv.status; S.tab = 'approvals'; history.pushState(null, '', location.pathname + location.search); render(); };
   body.querySelectorAll('[data-goap]').forEach(a => a.onclick = ev => { ev.preventDefault(); S.apFilter = rv.status; S.tab = 'approvals'; history.pushState(null, '', location.pathname + location.search); render(); });
 }
 
+// Click once to arm a link, again to do it.
+function confirmTwice(el, text){ if(el.dataset.sure) return true; el.dataset.sure = 1; el.textContent = text; return false; }
+// Staff edit the shopping list right on the event page. Items from Finn Storage stay as they are (approving took them already).
+function editShopList(e, r, items, lines){
+  let rows = (items ? items : lines.flatMap(l => importShopping(l).length ? importShopping(l) : [{ item:l, qty:1, where:'', cost:'' }])).map(it => ({ ...it }));
+  const box = $('#evShop'), STORES = ['Walmart','Target','Amazon','Costco',"Trader Joe's",'Safeway'];
+  const draw = () => {
+    box.innerHTML = `<div class="evp-shophead"><h4>Shopping list</h4><span class="muted" style="font-size:13px">Editing</span></div>
+      <datalist id="evStores">${STORES.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <div style="overflow-x:auto"><table class="grid evp-shop evp-edit"><thead><tr><th>Item</th><th style="width:80px">Count</th><th style="width:150px">Where</th><th style="width:100px">Cost ($)</th><th style="width:36px"></th></tr></thead><tbody>
+      ${rows.map((it, i) => it.storage ? `<tr><td>${esc(it.item)}<div class="muted">From Finn Storage · can't be changed here</div></td><td>${Math.max(1, Number(it.qty) || 1)}</td><td>Finn Storage</td><td>—</td><td></td></tr>`
+        : `<tr data-i="${i}"><td><input type="text" data-k="item" value="${esc(it.item)}" placeholder="Item"></td><td><input type="number" min="1" max="999" data-k="qty" value="${Math.max(1, Number(it.qty) || 1)}"></td>
+          <td><input type="text" data-k="where" list="evStores" value="${esc(it.where || (it.product && it.product.store ? it.product.store.replace(/^\w/, c => c.toUpperCase()) : ''))}" placeholder="Store"></td>
+          <td><input type="text" inputmode="decimal" data-k="cost" value="${esc(it.cost || (it.product && it.product.price ? (Number(it.product.price) * Math.max(1, Number(it.qty) || 1)).toFixed(2) : ''))}" placeholder="0.00"></td>
+          <td><button class="btn ghost small" data-rm="${i}" title="Remove this item">✕</button></td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="evp-edacts"><button class="btn small" id="shAdd">+ Add item</button><span style="flex:1"></span><button class="btn small" id="shCancel">Cancel</button><button class="btn small primary" id="shSave">Save list</button></div>`;
+    const read = () => box.querySelectorAll('tr[data-i]').forEach(tr => { const it = rows[+tr.dataset.i];
+      const name = tr.querySelector('[data-k=item]').value.trim();
+      if(it.product && name !== it.item) delete it.product;   // a different item: the product the CF picked no longer applies
+      it.item = name; it.qty = Math.max(1, Math.round(Number(tr.querySelector('[data-k=qty]').value) || 1));
+      it.where = tr.querySelector('[data-k=where]').value.trim(); it.cost = tr.querySelector('[data-k=cost]').value.replace(/[^0-9.]/g, '');
+      if(it.product && (it.cost !== (Number(it.product.price) * it.qty).toFixed(2))) delete it.product; });
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { read(); rows.splice(+b.dataset.rm, 1); draw(); });
+    $('#shAdd').onclick = () => { read(); rows.push({ item:'', qty:1, where:'', cost:'' }); draw(); const ins = box.querySelectorAll('[data-k=item]'); ins[ins.length - 1].focus(); };
+    $('#shCancel').onclick = () => renderEventPage();
+    $('#shSave').onclick = async ev => { read(); const b = ev.currentTarget; b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+      try{ await saveShopList(e, rows.filter(it => it.item)); }catch(err){ b.disabled = false; b.textContent = 'Save list'; } };
+    box.querySelectorAll('input').forEach(inp => inp.onkeydown = k => { if(k.key === 'Enter'){ k.preventDefault(); $('#shSave').click(); } });
+  };
+  draw();
+  if(!rows.length) $('#shAdd').click();
+}
+async function saveShopList(e, items){
+  if(!S.demo && (S.backend || 0) < 14){ toast('Update the Apps Script first (Settings shows how), then you can edit shopping lists.', true); throw new Error('old backend'); }
+  const f = FORMS[e.id] || {}, r = [...(f.responses || [])].sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+  try{ await api('saveShopList', { eventId:e.id, items, sig:(f.review && f.review.sig) || '' }); }
+  catch(err){ toast("Couldn't save the list: " + err.message, true); throw err; }
+  if(items && r){ r.items = items; r.fields = { ...r.fields, shopping: items.map(i => i.item) }; r.staffEdit = 'just now'; }
+  toast(items ? 'Shopping list saved' : 'Back to the CF\'s list');
+  if(items) renderEventPage();
+  load();   // brings the saved list (and the CF's list, after an undo) from the sheet
+}
 function wireCard(card){
   const id = card.dataset.id, ev = () => S.events.find(e => e.id === id), input = card.querySelector('input[type=file]');
   card.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
