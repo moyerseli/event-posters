@@ -347,6 +347,20 @@
   .vb.hi .b{opacity:1} .vb .n{font-size:11px;color:var(--muted);height:16px} .vb .l{font-size:11px;color:var(--muted);height:18px;padding-top:3px;white-space:nowrap}
   .hmwrap{overflow-x:auto} .hm th.cur,.hm td.cur{background:var(--card2,#f4f1ea)}
   .hc{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:600}
+  .ename.evlink{display:block;color:inherit;text-decoration:none;cursor:pointer} .ename.evlink:hover{color:var(--accent,#7a1f2b);text-decoration:underline}
+  .evlink-sm{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;color:var(--accent,#7a1f2b);text-decoration:none} .evlink-sm:hover{text-decoration:underline}
+  .evp{max-width:900px} .evp-back{margin:0 0 10px -8px}
+  .evp-head{padding:22px 24px} .evp-head h2{margin:8px 0 4px;font-size:28px;line-height:1.15} .evp-top{display:flex;gap:10px;align-items:center}
+  .evp-when{font-size:16px;font-weight:600;margin-bottom:2px}
+  .evp-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+  .evp-facts .status{margin-bottom:6px} .evp-big{font-size:28px;font-weight:700;line-height:1}
+  .evp-acts{display:flex;gap:8px;margin-top:16px}
+  .evp-sec{padding:20px 24px;margin-top:14px} .evp-sec h3{margin:0 0 4px;font-size:19px} .evp-sechead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+  .evp-q{margin-top:16px} .evp-q h4{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)} .evp-q p{margin:0;white-space:pre-line;line-height:1.5} .evp-q ul{margin:0;padding-left:20px;line-height:1.5}
+  .evp-shop{width:100%;font-size:14px} .evp-shop td{vertical-align:top} .evp-shop .muted{font-size:12px} .evp-shop tfoot td{border-top:2px solid var(--line)}
+  .evp-over{color:#b42318} .evp-note{font-size:12px;margin:6px 0 0} .evp-list{margin:0;padding-left:20px;line-height:1.6}
+  .evp-older{margin-top:16px} .evp-older summary{cursor:pointer;font-weight:600} .evp-post{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)} .evp-post:first-of-type{border-top:0;padding-top:0}
+  @media (max-width:640px){ .evp-head,.evp-sec{padding:16px} .evp-head h2{font-size:23px} .evp-shop th:nth-child(3),.evp-shop td:nth-child(3){display:none} }
   .fdreq{padding:16px 18px;margin-bottom:12px}
   .fdreq-top{display:flex;gap:12px;align-items:flex-start} .fdreq-top .t{flex:1} .fdreq-top h3{margin:0 0 2px;font-size:18px} .fdreq-top .muted{font-size:13px}
   .fdreq-list{list-style:none;margin:10px 0 12px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:14px}
@@ -1157,8 +1171,8 @@ function render(){
   // The Front desk tab has its own sub-tabs too: Requests, Weekly, Monthly.
   const inSettings = setSubs.some(t => t[0] === S.tab), inFd = FD_SUBS.some(t => t[0] === S.tab);
   const subs = inSettings ? setSubs : inFd ? FD_SUBS : null;
-  if(!tabs.find(t=>t[0]===S.tab) && !((inSettings || inFd) && isAdmin())) S.tab = 'schedule';
-  const menuOn = k => k === S.tab || (k === 'settings' && inSettings) || (k === 'fdreq' && inFd);
+  if(!tabs.find(t=>t[0]===S.tab) && !((inSettings || inFd) && isAdmin()) && S.tab !== 'event') S.tab = 'schedule';
+  const menuOn = k => k === S.tab || (k === 'settings' && inSettings) || (k === 'fdreq' && inFd) || (k === 'schedule' && S.tab === 'event');
   $('#app').innerHTML = `
     ${S.demo ? `<div class="banner"><b>Demo mode.</b> Not connected to Google Sheets yet, so changes stay in this browser and no emails are sent. Connect it in <a href="#" data-tab="settings">Settings</a>.</div>` : ''}
     ${S.formError && isAdmin() ? `<div class="banner"><b>Couldn't read the form responses sheet:</b> ${esc(S.formError)} <a href="#" data-tab="settings">Check the link in Settings</a>.</div>` : ''}
@@ -1168,9 +1182,9 @@ function render(){
       <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${menuOn(k)?'on':''}">${l}</button>`).join('')}</nav>
       <div>${subs ? `<div class="subtabs">${subs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>` : ''}<div id="tabBody"></div></div>
     </div>`;
-  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); S.tab = b.dataset.tab; render(); });
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); if(S.tab === 'event' && /^#event=/.test(location.hash)) history.pushState(null, '', location.pathname + location.search); S.tab = b.dataset.tab; render(); });
   document.body.classList.toggle('wide', S.tab === 'schedule');
-  ({ schedule: renderSchedule, approvals: renderApprovals, shopping: renderShopping, results: renderResults, residents: renderResidents, fdreq: renderFdReq, fdweek: renderFdWeek, fdmonth: renderFdMonth, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
+  ({ event: renderEventPage, schedule: renderSchedule, approvals: renderApprovals, shopping: renderShopping, results: renderResults, residents: renderResidents, fdreq: renderFdReq, fdweek: renderFdWeek, fdmonth: renderFdMonth, cfs: renderCFs, quarters: renderQuarters, settings: renderSettings })[S.tab]();
 }
 
 // ---------- Front desk tab: resident requests + weekly and monthly checkout numbers ----------
@@ -2281,7 +2295,7 @@ function evCard(e){
   const q = S.quarters.find(x => x.id === e.quarterId), tw = isThisWeek(q, e);
   return `<div class="card ev ${tw ? 'now' : ''} ${e.date < todayStr() ? 'past' : ''}" id="ev-${esc(e.id)}" data-id="${esc(e.id)}">
     <div class="date"><div class="d">${fmtDate(e.date)}</div><div class="w">${e.week ? `“Week ${e.week}”` : ''}</div>${tw ? '<span class="thisweek">This week</span>' : ''}</div>
-    <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span>${e.type === 'wing' && e.cfs.length > 1 ? ` <span class="groupbadge">Group · ${e.cfs.length} CFs pooling</span>` : ''}<div class="ename">${esc(eventName(e))}</div>
+    <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span>${e.type === 'wing' && e.cfs.length > 1 ? ` <span class="groupbadge">Group · ${e.cfs.length} CFs pooling</span>` : ''}<a class="ename evlink" href="#event=${encodeURIComponent(e.id)}" data-open="${esc(e.id)}" title="Open this event's page">${esc(eventName(e))}</a>
       <div class="emeta">${[kindLine(e), e.custom ? e.time : '', t.note].filter(Boolean).map(esc).join(' · ')}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes && !(e.type === 'wing' && e.notes === 'Group wing social') ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
     <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it in Settings → CFs')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
     <div class="info poster"><div class="lbl">Poster</div>
@@ -2293,15 +2307,81 @@ function evCard(e){
     <div class="info"><div class="lbl">Program form</div>
       <div class="status ${fd?'yes':'no'}"><span class="tick ${fd?'yes':'no'}">✓</span>${fd ? (e.formManual==='yes' && !(f.responses||[]).length ? 'Marked received' : 'Submitted') : 'Not yet'}</div>
       ${reviewPill(e)}
-      ${details ? `<details class="supplies"><summary>Program details${f.sample ? ' (sample)' : ''}</summary><div class="supbox">${details}</div></details>` : ''}
+      ${details ? `<a href="#event=${encodeURIComponent(e.id)}" class="evlink-sm" data-open="${esc(e.id)}">Program details${f.sample ? ' (sample)' : ''} →</a>` : ''}
       ${isAdmin() && !(f.responses||[]).length ? `<div class="rowbtns"><button class="btn small ghost" data-act="manual">${e.formManual==='yes' ? 'Undo mark received' : 'Mark received'}</button></div>` : ''}</div>
     <div class="acts">${isAdmin() ? `<button class="btn small" data-act="edit">Edit</button>${!(pd&&fd) ? `<button class="btn small" data-act="remind">✉ Remind</button>` : ''}` : ''}
       ${e.lastReminder ? `<div class="sub" title="Last reminder sent">Reminded ${esc(String(e.lastReminder).slice(0,10))}</div>` : ''}</div>
     <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*" hidden>
   </div>`;
 }
+/* ---------------- Event page: everything about one event (open it by clicking the event's name) ---------------- */
+function openEventPage(id){ S.eventId = id; S.tab = 'event'; if(location.hash !== '#event=' + encodeURIComponent(id)) history.pushState(null, '', '#event=' + encodeURIComponent(id)); render(); scrollTo(0, 0); }
+function closeEventPage(){ const id = S.eventId; S.tab = 'schedule'; S.eventId = ''; if(/^#event=/.test(location.hash)) history.pushState(null, '', location.pathname + location.search); render();
+  const el = id && document.getElementById('ev-' + id); if(el){ el.scrollIntoView({ block:'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2000); } }
+addEventListener('popstate', () => {
+  const m = location.hash.match(/^#event=(.+)$/);
+  if(m){ S.eventId = decodeURIComponent(m[1]); S.tab = 'event'; } else if(S.tab === 'event'){ S.tab = 'schedule'; S.eventId = ''; }
+  if(S.loaded) render();
+});
+{ const m = location.hash.match(/^#event=(.+)$/); if(m){ S.eventId = decodeURIComponent(m[1]); S.tab = 'event'; } }
+function renderEventPage(){
+  const body = $('#tabBody'), e = S.events.find(x => x.id === S.eventId);
+  if(!e){ body.innerHTML = `<div class="card empty"><h3>That event isn't on the site anymore</h3><button class="btn" id="evBack">← Back to the schedule</button></div>`; $('#evBack').onclick = closeEventPage; return; }
+  if(e.quarterId !== S.quarterId && S.quarters.find(q => q.id === e.quarterId)){ S.quarterId = e.quarterId; $('#quarterSel').value = e.quarterId; }
+  const t = typeInfo(e), f = FORMS[e.id] || {}, resps = [...(f.responses || [])].sort((a, b) => (b.ts || 0) - (a.ts || 0)), r = resps[0], fl = (r && r.fields) || {};
+  const pd = posterDone(e), fd = formDone(e), q = S.quarters.find(x => x.id === e.quarterId), rv = reviewOf(e), res = resultOf(e), budget = eventBudget(e);
+  const time = fl.time || e.time || t.time || '', where = fl.location || e.notes || '';
+  // The shopping list: the CF site's items (with store, count and cost), else the lines the form gave.
+  const items = r && Array.isArray(r.items) ? r.items.filter(x => x && x.item) : null;
+  const lines = !items && Array.isArray(fl.shopping) ? fl.shopping : (!items && fl.shopping ? [fl.shopping] : []);
+  const costOf = it => it.product && it.product.price ? Number(it.product.price) * Math.max(1, Number(it.qty) || 1) : Number(String(it.cost || '').replace(/[^0-9.]/g, '')) || 0;
+  const listed = items ? items.filter(it => !it.storage).reduce((s, it) => s + costOf(it), 0) : 0;
+  const block = (label, v) => v && (!Array.isArray(v) || v.length) ? `<div class="evp-q"><h4>${esc(label)}</h4>${Array.isArray(v) ? (v.length > 1 ? `<ul>${v.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(v[0])}</p>`) : `<p>${esc(v)}</p>`}</div>` : '';
+  const shop = items && items.length ? `<table class="grid evp-shop"><thead><tr><th>Item</th><th>Count</th><th>Where</th><th style="text-align:right">Cost</th></tr></thead><tbody>
+      ${items.map(it => { const c = costOf(it), p = it.product;
+        return `<tr><td>${esc(it.item)}${p && p.title ? `<div class="muted">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}${p.size ? ' · ' + esc(p.size) : ''}</div>` : ''}</td>
+        <td>${Math.max(1, Number(it.qty) || 1)}</td><td>${it.storage ? 'Finn Storage (free)' : esc((p && p.store ? p.store.replace(/^\w/, x => x.toUpperCase()) : '') || it.where || '')}</td><td style="text-align:right">${it.storage ? '—' : c ? money(c) : ''}</td></tr>`; }).join('')}
+      </tbody>${listed ? `<tfoot><tr><td colspan="3"><b>Listed costs</b>${budget ? ` <span class="muted">· budget ${money(budget)}</span>` : ''}</td><td style="text-align:right"><b class="${budget && listed > budget ? 'evp-over' : ''}">${money(listed)}</b></td></tr></tfoot>` : ''}</table>
+      <p class="muted evp-note">The costs are what the CF wrote on each line, so a line's cost may be for one item or for all of them.</p>`
+    : lines.length ? `<ul class="evp-list">${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">No shopping list on the form.</p>';
+  const POSTK = Object.keys(POST_LABELS || {});
+  body.innerHTML = `<div class="evp">
+    <button class="btn ghost evp-back" id="evBack">← Back to the schedule</button>
+    <div class="card evp-head">
+      <div class="evp-top"><span class="etype ${typeClass(e)}">${esc(t.short)}</span>${q ? `<span class="muted">${esc(q.name)}${e.week ? ` · Week ${e.week}` : ''}</span>` : ''}</div>
+      <h2>${esc(eventName(e))}</h2>
+      <div class="evp-when">${esc(fmtDateLong(e.date))}${time ? ` · ${esc(time)}` : ''}${where ? ` · ${esc(where)}` : ''}</div>
+      ${kindLine(e) ? `<div class="muted">${esc(kindLine(e))}${budget ? ` · Budget ${money(budget)}` : ''}</div>` : budget ? `<div class="muted">Budget ${money(budget)}</div>` : ''}
+      <div class="evp-facts">
+        <div><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
+        <div><div class="lbl">Poster</div><div class="status ${pd ? 'yes' : 'no'}"><span class="tick ${pd ? 'yes' : 'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>${pd ? '<button class="btn small" id="evPoster">View poster</button>' : ''}</div>
+        <div><div class="lbl">Program form</div><div class="status ${fd ? 'yes' : 'no'}"><span class="tick ${fd ? 'yes' : 'no'}">✓</span>${fd ? (r ? 'Submitted' : 'Marked received') : 'Not yet'}</div>${reviewPill(e)}</div>
+        ${res.att != null || res.rs.length ? `<div><div class="lbl">Turnout</div><div class="evp-big">${res.att != null ? res.att : '—'}</div><div class="muted">${res.attFromCheckins ? 'checked in' : res.att != null ? 'came' : ''}${res.spent != null ? ` · spent ${money(res.spent)}` : ''}</div></div>` : ''}
+      </div>
+      ${isAdmin() ? `<div class="evp-acts"><button class="btn small" id="evEdit">Edit event</button>${rv ? `<button class="btn small" id="evAp">${rv.status === 'pending' ? 'Approve or deny' : 'Open in Approvals'}</button>` : ''}</div>` : ''}
+    </div>
+    ${r ? `<div class="card evp-sec">
+      <div class="evp-sechead"><h3>Program form</h3><span class="muted">From ${esc(String(r.by || '').replace(/ \((CF site|Google Form)\)$/, '') || 'a CF')}${/Google Form/.test(r.by || '') ? ' (Google Form)' : ''}${r.at ? ' · sent ' + esc(r.at) : ''}</span></div>
+      ${rv && rv.status === 'denied' && rv.note ? `<div class="msg bad">Denied: ${esc(rv.note)}</div>` : ''}
+      ${block('Description', fl.description)}${block('Goals / learning outcomes', fl.goals)}${block('Collaborators', fl.collaborators)}
+      ${FORM_FIELDS.filter(([k]) => !['title','time','location','description','goals','collaborators','shopping'].includes(k) && fl[k]).map(([k, label]) => block(label, fl[k])).join('')}
+      ${(r.answers || []).map(([qq, a]) => block(qq, a)).join('')}
+      <div class="evp-q"><h4>Shopping list</h4>${shop}</div>
+      ${resps.length > 1 ? `<details class="evp-older"><summary>${resps.length - 1} earlier version${resps.length > 2 ? 's' : ''} of this form</summary>${resps.slice(1).map(x => `<div class="resp"><div class="sub">${esc(x.by || '')}${x.at ? ' · ' + esc(x.at) : ''}</div>${Object.entries(x.fields || {}).map(([k, v]) => block((FORM_FIELDS.find(ff => ff[0] === k) || [k, k === 'title' ? 'Program title' : k])[1], v)).join('')}</div>`).join('')}</details>` : ''}
+    </div>` : `<div class="card evp-sec"><h3>Program form</h3><p class="muted">${fd ? 'Marked received, but the form itself isn\'t on the site.' : 'No program form yet.'}</p></div>`}
+    ${res.rs.length ? `<div class="card evp-sec"><h3>After the event</h3>${res.rs.map(x => `<div class="evp-post"><div class="muted">${esc(x.name || x.cf || '')}${x.at ? ' · ' + esc(x.at) : ''}${x.pillar ? ' · ' + esc(x.pillar) : ''}</div>
+        ${POSTK.concat(Object.keys(POST_EXTRA)).filter(k => x.answers[k]).map(k => block(POST_LABELS[k] || POST_EXTRA[k], x.answers[k])).join('')}</div>`).join('')}</div>` : ''}
+  </div>`;
+  $('#evBack').onclick = closeEventPage;
+  if($('#evPoster')) $('#evPoster').onclick = () => openPoster(e);
+  if($('#evEdit')) $('#evEdit').onclick = () => openEvent(e);
+  if($('#evAp')) $('#evAp').onclick = () => { S.apFilter = rv.status; S.tab = 'approvals'; history.pushState(null, '', location.pathname + location.search); render(); };
+  body.querySelectorAll('[data-goap]').forEach(a => a.onclick = ev => { ev.preventDefault(); S.apFilter = rv.status; S.tab = 'approvals'; history.pushState(null, '', location.pathname + location.search); render(); });
+}
+
 function wireCard(card){
   const id = card.dataset.id, ev = () => S.events.find(e => e.id === id), input = card.querySelector('input[type=file]');
+  card.querySelectorAll('[data-open]').forEach(a => a.onclick = ev => { if(ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); openEventPage(id); });
   card.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
     const a = b.dataset.act;
     if(a === 'upload') input.click();
