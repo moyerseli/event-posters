@@ -2443,15 +2443,15 @@ function quarterMoney(q, evs){
   return `<div class="card qmoney">
     <div class="lbl">Estimated total for ${esc(q.name)}</div>
     <div class="qm-total ${budget && total > budget ? 'evp-over' : ''}">${money(total)}</div>
-    <div class="qm-budget">Could have spent ${money(budget)}${budget ? ` <span class="muted">· ${total <= budget ? money(budget - total) + ' under' : money(total - budget) + ' over'}</span>` : ''}</div>
+    <div class="qm-budget ${total > budget ? 'evp-over' : ''}">${total <= budget ? 'Saved ' + money(budget - total) : 'Over budget by ' + money(total - budget)}${budget ? ` <span class="muted" style="font-weight:500">of ${money(budget)} budget</span>` : ''}</div>
     ${(() => { const kinds = [['mnd','Monday Night Dessert'], ['ww','Wellness Wednesday'], ['wing','Wing Socials']];
       const other = evs.filter(e => !kinds.some(k => k[0] === e.type));
       const rows = kinds.map(([k, n]) => [n, evs.filter(e => e.type === k)]).concat(other.length ? [['Other', other]] : []).filter(r => r[1].length);
-      return `<div style="overflow-x:auto"><table class="grid qm-kinds"><thead><tr><th>Kind</th><th>Events</th><th style="text-align:right">Estimated</th><th style="text-align:right">Could have spent</th></tr></thead><tbody>
+      return `<div style="overflow-x:auto"><table class="grid qm-kinds"><thead><tr><th>Kind</th><th>Events</th><th style="text-align:right">Estimated</th><th style="text-align:right">Saved</th></tr></thead><tbody>
         ${rows.map(([n, list]) => { const t = list.reduce((a, e) => a + (estimateOf(e) || 0), 0), b = list.reduce((a, e) => a + eventBudget(e), 0);
-          return `<tr><td><b>${esc(n)}</b></td><td>${list.length}</td><td style="text-align:right" class="${b && t > b ? 'evp-over' : ''}"><b>${money(t)}</b></td><td style="text-align:right" class="muted">${money(b)}</td></tr>`; }).join('')}
+          return `<tr><td><b>${esc(n)}</b></td><td>${list.length}</td><td style="text-align:right" class="${b && t > b ? 'evp-over' : ''}"><b>${money(t)}</b></td><td style="text-align:right" class="${t > b ? 'evp-over' : ''}">${t > b ? '−' + money(t - b) : money(b - t)} <span class="muted" style="font-size:12px">of ${money(b)}</span></td></tr>`; }).join('')}
       </tbody></table></div>`; })()}
-    <div class="muted qm-note">Adds up the shopping lists of ${priced.length} event${priced.length === 1 ? '' : 's'}${noList ? `; ${noList} ha${noList === 1 ? 's' : 've'} no list or no costs yet` : ''}. Could have spent is every event's budget added together.</div>
+    <div class="muted qm-note">Adds up the shopping lists of ${priced.length} event${priced.length === 1 ? '' : 's'}${noList ? `; ${noList} ha${noList === 1 ? 's' : 've'} no list or no costs yet` : ''}. Saved is every event's budget added together, minus the estimated total.</div>
   </div>`;
 }
 // Click once to arm a link, again to do it.
