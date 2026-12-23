@@ -328,12 +328,17 @@
   .winglist{display:flex!important;flex-wrap:wrap;gap:6px;margin-top:10px}
   .wingrow{border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 6px;align-items:center;border-top:1px solid var(--line)}
   .wingrow .ws{display:none} .wingrow .tick{margin:0}
-  .events{position:relative;gap:12px}
+  .events{position:relative;padding-left:150px;gap:14px}
+  .events::before{content:'';position:absolute;left:126px;top:8px;bottom:8px;width:2px;background:var(--line)}
   .events .ev{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto}
+  .events .ev .date{position:absolute;left:-150px;top:16px;width:110px;text-align:right}
+  .events .ev::before{content:'';position:absolute;left:-30px;top:20px;width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--brand)}
+  .events .ev.past::before{background:var(--brand)}
   .ev .edate{font-size:13px;font-weight:600;color:var(--muted);margin:1px 0 3px} .ev .ev-cfs{margin-top:6px} .ev.now .edate{color:var(--brand)} .edate .thisweek{margin:0 0 0 4px;vertical-align:1px}
   .events .ev .emeta{font-size:12px} .events .ev .pfile{display:none}
   .events > .card.empty{margin-left:0}
-  @media (max-width:900px){ .events .ev{grid-template-columns:minmax(0,1fr) auto} }
+  @media (max-width:900px){ .events{padding-left:0} .events::before,.events .ev::before{display:none}
+    .events .ev{grid-template-columns:minmax(0,1fr) auto} .events .ev .date{position:static;width:auto;text-align:left;grid-column:1;grid-row:1} .events .ev > .info:nth-child(2){grid-column:1 / -1;grid-row:auto} }
   @media (max-width:900px){
 
   }
@@ -2307,8 +2312,8 @@ function evCard(e){
   const details = formDetailsHtml(e, true), where = formWhere(e);
   const q = S.quarters.find(x => x.id === e.quarterId), tw = isThisWeek(q, e);
   return `<div class="card ev ${tw ? 'now' : ''} ${e.date < todayStr() ? 'past' : ''}" id="ev-${esc(e.id)}" data-id="${esc(e.id)}">
+    <div class="date"><div class="d">${fmtDate(e.date)}</div><div class="w">${e.week ? `“Week ${e.week}”` : ''}</div>${tw ? '<span class="thisweek">This week</span>' : ''}</div>
     <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span>${e.type === 'wing' && e.cfs.length > 1 ? ` <span class="groupbadge">Group · ${e.cfs.length} CFs pooling</span>` : ''}<a class="ename evlink" href="#event=${encodeURIComponent(e.id)}" data-open="${esc(e.id)}" title="Open this event's page">${esc(eventName(e))}</a>
-      <div class="edate">${esc(fmtDate(e.date))}${e.week ? ` · Week ${e.week}` : ''}${tw ? ' <span class="thisweek">This week</span>' : ''}</div>
       <div class="cfs ev-cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it in Settings → CFs')}">${esc(n)}</span>`).join('') : '<span class="none">No CFs assigned</span>'}</div></div>
     <div class="info poster"><div class="lbl">Poster</div>
       <div class="status ${pd?'yes':'no'}"><span class="tick ${pd?'yes':'no'}">✓</span>${pd ? 'Submitted' : 'Not yet'}</div>
