@@ -1150,7 +1150,7 @@ function render(){
   // CFs and Quarters live inside Settings: the side menu shows Settings, and Settings has its own row of sub-tabs.
   const setSubs = [['settings','Site'], ['cfs','CFs'], ['quarters','Quarters']];
   const waiting = isAdmin() ? S.events.filter(e => reviewOf(e) && reviewOf(e).status === 'pending').length : 0;
-  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['approvals', `Approvals${waiting ? ` <span class="nbadge">${waiting}</span>` : ''}`], ['shopping','Shopping'], ['results','Results'], ['residents','Residents'], ['fdreq', fdxTabLabel()], ['settings','Settings']] : [])];
+  const tabs = [['schedule','Schedule'], ...(isAdmin() ? [['approvals', `Approvals${waiting ? ` <span class="nbadge">${waiting}</span>` : ''}`], ['shopping','Shopping'], ['results','Results'], ['residents','Residents'], ...(FRONT_DESK.api ? [['fdreq', fdxTabLabel()]] : []), ['settings','Settings']] : [])];
   // The Front desk tab has its own sub-tabs too: Requests, Weekly, Monthly.
   const inSettings = setSubs.some(t => t[0] === S.tab), inFd = FD_SUBS.some(t => t[0] === S.tab);
   const subs = inSettings ? setSubs : inFd ? FD_SUBS : null;
