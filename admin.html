@@ -2307,7 +2307,6 @@ function evCard(e){
     <div class="info"><div class="lbl">Program form</div>
       <div class="status ${fd?'yes':'no'}"><span class="tick ${fd?'yes':'no'}">✓</span>${fd ? (e.formManual==='yes' && !(f.responses||[]).length ? 'Marked received' : 'Submitted') : 'Not yet'}</div>
       ${reviewPill(e)}
-      ${details ? `<a href="#event=${encodeURIComponent(e.id)}" class="evlink-sm" data-open="${esc(e.id)}">Program details${f.sample ? ' (sample)' : ''} →</a>` : ''}
       ${isAdmin() && !(f.responses||[]).length ? `<div class="rowbtns"><button class="btn small ghost" data-act="manual">${e.formManual==='yes' ? 'Undo mark received' : 'Mark received'}</button></div>` : ''}</div>
     <div class="acts">${isAdmin() ? `<button class="btn small" data-act="edit">Edit</button>${!(pd&&fd) ? `<button class="btn small" data-act="remind">✉ Remind</button>` : ''}` : ''}
       ${e.lastReminder ? `<div class="sub" title="Last reminder sent">Reminded ${esc(String(e.lastReminder).slice(0,10))}</div>` : ''}</div>
