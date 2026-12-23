@@ -2615,7 +2615,6 @@ function openReminder(e){
   const first = n => String(n).split(/\s+/)[0];
   const fn = e.cfs.map(first), hello = !fn.length ? 'there' : fn.length < 3 ? fn.join(' and ') : fn.slice(0, -1).join(', ') + ', and ' + fn[fn.length - 1];
   const what = need.length ? need.join(' and ') : 'program form and poster';
-  const sign = S.settings.senderName || ((S.settings.hallName || CONFIG.HALL_NAME) + ' Staff');
   const draft = due => {
     const kind = CONFIG.EVENT_TYPES[e.type] || e.type === 'wing' ? t.name : '';
     const name = eventName(e), label = kind && name !== kind ? `${name} (${kind})` : name;
@@ -2623,7 +2622,7 @@ function openReminder(e){
       body: `Hi ${hello},\n\nThis is a reminder that the ${what} for ${label} on ${fmtDateLong(e.date)} ${need.length === 1 ? 'is' : 'are'} still needed.\n\n`
         + `Please send ${need.length === 1 ? 'it' : 'them'} by ${fmtDateLong(due)} on the CF site:\n${cfSiteUrl()}\n\n`
         + (need.includes('program form') ? `On the Program form tab, pick ${name} and fill it in${need.includes('poster') ? ', and attach your poster there too' : ''}.\n` : need.includes('poster') ? `On the Program form tab, pick ${name} and attach your poster.\n` : '')
-        + `\nLet me know if you have any questions.\n\nThanks,\n${sign}` };
+        + `\nLet me know if you have any questions.` };
   };
   let due = addDays(todayStr(), 7), edited = false, d = draft(due);
   const m = openModal({ title:`Reminder for ${eventName(e)}`, wide:true, body:`
