@@ -27,8 +27,18 @@
   .hdrlink{color:#fff;font-size:14px;font-weight:600;text-decoration:none;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 11px}
   .hdrlink:hover{background:rgba(255,255,255,.12)}
   .role{font-size:12px;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.18)}
-  .layout{display:grid;grid-template-columns:160px minmax(0,1fr);gap:24px;align-items:start;margin-top:18px}
-  nav.tabs{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px}
+  .layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:24px;align-items:start;margin-top:18px}
+  .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;scrollbar-width:thin}
+  nav.tabs{display:flex;flex-direction:column;gap:2px}
+  .sideidx{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+  .sideidx h4{margin:0 0 6px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .sideidx table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+  .sideidx th{text-align:left;font-weight:600;color:var(--muted);padding:2px 4px;font-size:11px}
+  .sideidx td{padding:4px;border-top:1px solid var(--line);vertical-align:top;cursor:pointer}
+  .sideidx td.d{white-space:nowrap;font-weight:600} .sideidx td.w{color:var(--muted);text-align:center}
+  .sideidx td.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sideidx tr:hover td{background:var(--card,#fff)} .sideidx tr.past td{color:var(--muted)} .sideidx tr.now td{color:var(--brand);font-weight:700}
+  .sideidx .kd{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
   nav.tabs button{background:none;border:0;border-radius:8px;padding:9px 12px;text-align:left;cursor:pointer;color:var(--muted);font-weight:600;font-size:15px}
   nav.tabs button:hover{background:#fff;color:var(--ink)}
   nav.tabs button.on{background:#fff;color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
@@ -98,6 +108,7 @@
   .subtabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
   @media (max-width:900px){
     .layout{display:block;margin-top:0}
+    .side{position:static;max-height:none;overflow:visible} #sideIdx{display:none}
     nav.tabs{position:static;flex-direction:row;margin:16px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
     nav.tabs::-webkit-scrollbar{display:none}
     nav.tabs button{flex:none;border-radius:0;padding:10px 14px;border-bottom:2px solid transparent;margin-bottom:-1px;font-size:inherit}
@@ -253,10 +264,9 @@
   .muted{color:var(--muted)}
   .count{font-variant-numeric:tabular-nums}
   @media (max-width:900px){
-    .ev{grid-template-columns:1fr 1fr}
-    .ev .date{grid-column:1}
+    .ev,.events .ev{grid-template-columns:minmax(0,1fr) auto}
     .ev .acts{grid-column:2;grid-row:1;align-items:flex-end}
-    .ev .info{grid-column:1 / -1}
+    .ev .info{grid-column:1 / -1} .ev > .info:first-child{grid-column:1;grid-row:1}
     .progress{margin-left:0;width:100%}
     .row2,.row3{grid-template-columns:1fr}
     .hol{grid-template-columns:1fr 1fr}
@@ -318,17 +328,14 @@
   .winglist{display:flex!important;flex-wrap:wrap;gap:6px;margin-top:10px}
   .wingrow{border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 6px;align-items:center;border-top:1px solid var(--line)}
   .wingrow .ws{display:none} .wingrow .tick{margin:0}
-  .events{position:relative;padding-left:150px;gap:14px}
-  .events::before{content:'';position:absolute;left:126px;top:8px;bottom:8px;width:2px;background:var(--line)}
+  .events{position:relative;gap:12px}
   .events .ev{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto}
-  .events .ev .date{position:absolute;left:-150px;top:16px;width:110px;text-align:right}
-  .events .ev::before{content:'';position:absolute;left:-30px;top:20px;width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--brand)}
-  .events .ev.past::before{background:var(--brand)}
+  .ev .edate{font-size:13px;font-weight:600;color:var(--muted);margin:1px 0 3px} .ev.now .edate{color:var(--brand)} .edate .thisweek{margin:0 0 0 4px;vertical-align:1px}
   .events .ev .emeta{font-size:12px} .events .ev .pfile{display:none}
   .events > .card.empty{margin-left:0}
+  @media (max-width:900px){ .events .ev{grid-template-columns:minmax(0,1fr) auto} }
   @media (max-width:900px){
-    .events{padding-left:0} .events::before,.events .ev::before{display:none}
-    .events .ev{grid-template-columns:1fr 1fr} .events .ev .date{position:static;width:auto;text-align:left}
+
   }
   /* Front desk tab */
   .fdnav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -363,7 +370,7 @@
   .evp-edit td{padding:5px 6px} .evp-edacts{display:flex;gap:8px;margin-top:10px;align-items:center}
   .evp-total{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;margin-top:10px;padding:14px 16px;border-radius:10px;background:var(--bg,#f3f1ee);border:1px solid var(--line)}
   .evp-totnum{font-size:26px;font-weight:700;line-height:1.1} .evp-totsub{font-size:18px;font-weight:600} .evp-totnote{margin-left:auto;font-size:12px;align-self:flex-end}
-  .qmoney{margin-top:14px;padding:18px 22px} .qm-total{font-size:34px;font-weight:800;line-height:1.1;margin-top:2px}
+  .qmoney{margin-top:14px;padding:18px 22px} .qm-kinds{width:100%;max-width:620px;margin-top:14px;font-size:14px} .qmoney{min-width:0;overflow:hidden} .schedgrid > div{min-width:0} .qm-total{font-size:34px;font-weight:800;line-height:1.1;margin-top:2px}
   .qm-budget{font-size:16px;font-weight:600;margin-top:4px} .qm-note{font-size:12px;margin-top:8px}
   .evp-over{color:#b42318} .evp-note{font-size:12px;margin:6px 0 0} .evp-list{margin:0;padding-left:20px;line-height:1.6}
   .evp-older{margin-top:16px} .evp-older summary{cursor:pointer;font-weight:600} .evp-post{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)} .evp-post:first-of-type{border-top:0;padding-top:0}
@@ -1188,7 +1195,7 @@ function render(){
     ${S.posterError && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${esc(S.posterError)}</div>` : ''}
     ${posterSetupNote() && isAdmin() ? `<div class="banner"><b>Posters from the form:</b> ${posterSetupNote()}</div>` : ''}
     <div class="layout">
-      <nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${menuOn(k)?'on':''}">${l}</button>`).join('')}</nav>
+      <aside class="side"><nav class="tabs">${tabs.map(([k,l]) => `<button data-tab="${k}" class="${menuOn(k)?'on':''}">${l}</button>`).join('')}</nav><div id="sideIdx"></div></aside>
       <div>${subs ? `<div class="subtabs">${subs.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>` : ''}<div id="tabBody"></div></div>
     </div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = e => { e.preventDefault(); if(S.tab === 'event' && /^#event=/.test(location.hash)) history.pushState(null, '', location.pathname + location.search); S.tab = b.dataset.tab; render(); });
@@ -2288,6 +2295,7 @@ function renderSchedule(){
   $('#pdfBtn').onclick = () => makePdf(all);
   if(isAdmin()){ $('#addEv').onclick = () => openEvent(null); $('#impEv').onclick = importEvents; }
   body.querySelectorAll('.ev').forEach(card => wireCard(card));
+  sideIndex(all);
   // Jump to this week's events the first time a current quarter is shown.
   if(now.state === 'during' && !S._scrolled && !new URLSearchParams(location.search).get('event')){
     S._scrolled = true; const first = body.querySelector('.ev.now') || [...body.querySelectorAll('.ev')].find(el => !el.classList.contains('past'));
@@ -2300,8 +2308,8 @@ function evCard(e){
   const details = formDetailsHtml(e, true), where = formWhere(e);
   const q = S.quarters.find(x => x.id === e.quarterId), tw = isThisWeek(q, e);
   return `<div class="card ev ${tw ? 'now' : ''} ${e.date < todayStr() ? 'past' : ''}" id="ev-${esc(e.id)}" data-id="${esc(e.id)}">
-    <div class="date"><div class="d">${fmtDate(e.date)}</div><div class="w">${e.week ? `“Week ${e.week}”` : ''}</div>${tw ? '<span class="thisweek">This week</span>' : ''}</div>
     <div class="info"><span class="etype ${typeCls}">${esc(t.short)}</span>${e.type === 'wing' && e.cfs.length > 1 ? ` <span class="groupbadge">Group · ${e.cfs.length} CFs pooling</span>` : ''}<a class="ename evlink" href="#event=${encodeURIComponent(e.id)}" data-open="${esc(e.id)}" title="Open this event's page">${esc(eventName(e))}</a>
+      <div class="edate">${esc(fmtDate(e.date))}${e.week ? ` · Week ${e.week}` : ''}${tw ? ' <span class="thisweek">This week</span>' : ''}</div>
       <div class="emeta">${[kindLine(e), e.custom ? e.time : '', t.note].filter(Boolean).map(esc).join(' · ')}</div>${where ? `<div class="sub">Form: ${esc(where)}</div>` : ''}${e.notes && !(e.type === 'wing' && e.notes === 'Group wing social') ? `<div class="sub">${esc(e.notes)}</div>` : ''}</div>
     <div class="info"><div class="lbl">CFs</div><div class="cfs">${e.cfs.length ? e.cfs.map(n => `<span class="cf ${cfEmail(n)?'':'noemail'}" title="${esc(cfEmail(n) || 'No email saved yet: add it in Settings → CFs')}">${esc(n)}</span>`).join('') : '<span class="none">Not assigned</span>'}</div></div>
     <div class="info poster"><div class="lbl">Poster</div>
@@ -2409,6 +2417,21 @@ function estTotal(total, budget){
     ${budget ? `<div><div class="lbl">Budget</div><div class="evp-totsub">${money(budget)}</div></div><div><div class="lbl">${left >= 0 ? 'Left over' : 'Over budget'}</div><div class="evp-totsub ${left < 0 ? 'evp-over' : ''}">${money(Math.abs(left))}</div></div>` : ''}
     <div class="muted evp-totnote">Adds up the cost on each line${total ? '' : ' (no costs were given)'}.</div></div>`;
 }
+// Under the side menu on the Schedule: every event's date and week; click one to jump to its card.
+function sideIndex(evs){
+  const box = $('#sideIdx'); if(!box) return;
+  if(!evs.length){ box.innerHTML = ''; return; }
+  const q = S.quarters.find(x => x.id === S.quarterId), today = todayStr();
+  const KC = { mnd:'#b4461d', ww:'#11756b', wing:'#4b4fa8' };
+  box.innerHTML = `<div class="sideidx"><h4>${esc(q ? q.name : 'Events')}</h4><table><colgroup><col style="width:46px"><col style="width:26px"><col></colgroup><thead><tr><th>Date</th><th>Wk</th><th>Event</th></tr></thead><tbody>
+    ${evs.map(e => `<tr data-go="${esc(e.id)}" class="${isThisWeek(q, e) ? 'now' : e.date < today ? 'past' : ''}" title="${esc(fmtDate(e.date) + ' · ' + eventName(e))}">
+      <td class="d">${esc(MON[toD(e.date).getUTCMonth()] + ' ' + toD(e.date).getUTCDate())}</td><td class="w">${e.week || '–'}</td>
+      <td class="n"><span class="kd" style="background:${KC[e.type] || '#888'}"></span>${esc(eventName(e))}</td></tr>`).join('')}</tbody></table></div>`;
+  box.querySelectorAll('[data-go]').forEach(tr => tr.onclick = () => {
+    const el = document.getElementById('ev-' + tr.dataset.go); if(!el) return;
+    el.scrollIntoView({ block:'center', behavior:'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2000);
+  });
+}
 // Bottom of the Schedule: the estimated cost of every event this quarter, and below it the total of their budgets.
 function quarterMoney(q, evs){
   const est = evs.map(e => ({ e, v: estimateOf(e) })), priced = est.filter(x => x.v);
@@ -2418,6 +2441,13 @@ function quarterMoney(q, evs){
     <div class="lbl">Estimated total for ${esc(q.name)}</div>
     <div class="qm-total ${budget && total > budget ? 'evp-over' : ''}">${money(total)}</div>
     <div class="qm-budget">Could have spent ${money(budget)}${budget ? ` <span class="muted">· ${total <= budget ? money(budget - total) + ' under' : money(total - budget) + ' over'}</span>` : ''}</div>
+    ${(() => { const kinds = [['mnd','Monday Night Dessert'], ['ww','Wellness Wednesday'], ['wing','Wing Socials']];
+      const other = evs.filter(e => !kinds.some(k => k[0] === e.type));
+      const rows = kinds.map(([k, n]) => [n, evs.filter(e => e.type === k)]).concat(other.length ? [['Other', other]] : []).filter(r => r[1].length);
+      return `<div style="overflow-x:auto"><table class="grid qm-kinds"><thead><tr><th>Kind</th><th>Events</th><th style="text-align:right">Estimated</th><th style="text-align:right">Could have spent</th></tr></thead><tbody>
+        ${rows.map(([n, list]) => { const t = list.reduce((a, e) => a + (estimateOf(e) || 0), 0), b = list.reduce((a, e) => a + eventBudget(e), 0);
+          return `<tr><td><b>${esc(n)}</b></td><td>${list.length}</td><td style="text-align:right" class="${b && t > b ? 'evp-over' : ''}"><b>${money(t)}</b></td><td style="text-align:right" class="muted">${money(b)}</td></tr>`; }).join('')}
+      </tbody></table></div>`; })()}
     <div class="muted qm-note">Adds up the shopping lists of ${priced.length} event${priced.length === 1 ? '' : 's'}${noList ? `; ${noList} ha${noList === 1 ? 's' : 've'} no list or no costs yet` : ''}. Could have spent is every event's budget added together.</div>
   </div>`;
 }
